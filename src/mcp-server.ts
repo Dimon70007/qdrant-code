@@ -10,6 +10,15 @@ export const FORWARDED_TOOLS = [
   "hybrid_search", "search_git_history", "index_git_history",
 ] as const;
 
+export function statusSync(queue: AsyncQueue, collection: string) {
+  return {
+    pending: queue.pending,
+    last_error: queue.lastError,
+    collection,
+    stale: queue.stale,
+  };
+}
+
 export function createServer(cfg: Config, bridge: UpstreamBridge, queue: AsyncQueue) {
   const server = new Server(
     { name: "qdrant-code", version: "1.0.0" },
@@ -30,7 +39,7 @@ export function createServer(cfg: Config, bridge: UpstreamBridge, queue: AsyncQu
           type: "text",
           text: JSON.stringify({
             ...parsed,
-            sync: { pending: queue.pending, last_error: queue.lastError, collection: cfg.collection },
+            sync: statusSync(queue, cfg.collection),
           }, null, 2),
         }],
       };

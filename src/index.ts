@@ -10,6 +10,8 @@ import { startWatcher } from "./watcher.js";
 import { createServer } from "./mcp-server.js";
 
 const cfg = loadConfig(process.env, process.cwd());
+const embedKey = (process.env[cfg.embedKeyEnv] || "").trim();
+if (!embedKey) throw new Error(`missing ${cfg.embedKeyEnv}: refusing silent substitution`);
 const child = new StdioClientTransport({
   command: cfg.nodeBin,
   args: [upstreamEntry(cfg.repoRoot)],
@@ -19,7 +21,10 @@ const child = new StdioClientTransport({
     EMBEDDING_PROVIDER: "openai",
     EMBEDDING_BASE_URL: cfg.embedUrl,
     OPENAI_BASE_URL: cfg.embedUrl,
-    OPENAI_API_KEY: process.env.EMBEDLLM_MASTER_KEY || "",
+    EMBED_KEY_ENV: cfg.embedKeyEnv,
+    EMBED_AUTH_HEADER: cfg.authHeader,
+    EMBED_AUTH_SCHEME: cfg.authScheme,
+    OPENAI_API_KEY: embedKey,
   },
 });
 const client = new Client({ name: "qdrant-code-upstream", version: "1.0.0" });
@@ -29,7 +34,7 @@ const deadLetter = join(homedir(), ".local", "share", "qdrant-code", "dead-lette
 const { appendFileSync } = await import("node:fs");
 const queue = new AsyncQueue(
   async () => { await bridge.callTool("reindex_changes", { path: cfg.repoRoot }); },
-  { retryMs: cfg.debounceMs, maxAttempts: 3 },
+  { retryMs: cfg.debounceMs, maxAttempts: 3, debounceMs: cfg.debounceMs, maxQueueMs: cfg.maxQueueMs },
   (line) => appendFileSync(deadLetter, `${new Date().toISOString()} ${line}\n`),
 );
 startWatcher(cfg, (job) => queue.enqueue(job));
