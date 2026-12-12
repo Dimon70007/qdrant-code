@@ -7,7 +7,10 @@ read_env_value() {
   local name="$1" file="$2" value
   [[ -f "$file" ]] || return 1
   value="$(sed -nE "s/^[[:space:]]*$name[[:space:]]*=[[:space:]]*(.*)$/\1/p" "$file" | head -n1 | tr -d '\r')"
-  value="${value%\"}"; value="${value#\"}"
+  local quote='"'
+  value="${value%$quote}"; value="${value#$quote}"
+  quote="'"
+  value="${value%$quote}"; value="${value#$quote}"
   [[ -n "$value" ]] || return 1
   printf '%s' "$value"
 }

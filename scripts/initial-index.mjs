@@ -19,7 +19,7 @@ const envFile = Object.fromEntries(
     .filter((line) => line && !line.startsWith("#"))
     .map((line) => {
       const at = line.indexOf("=");
-      return [line.slice(0, at).trim(), line.slice(at + 1).trim().replace(/^"|"$/g, "")];
+      return [line.slice(0, at).trim(), line.slice(at + 1).trim().replace(/^['"]|['"]$/g, "")];
     }),
 );
 const token = envFile[cfg.EMBED_KEY_ENV];
