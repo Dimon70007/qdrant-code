@@ -4,6 +4,8 @@
 
 В `linux_to_mac` этот репозиторий подключён как подмодуль `skills/qdrant-code`. Изменения кода делаются **в подмодуле**, коммитируются здесь и pushes в `origin main` до установки: инсталлер делает `git fetch origin <SHA>`, поэтому не запушенный коммит недоступен.
 
+Канон установки — self-service из подмодуля: `cd skills/qdrant-code && make setup EMBED_URL=… EMBED_KEY_ENV=… EMBED_MODEL=… EMBED_DIMENSIONS=…`. `Makefile` подмодуля — единственный источник правды механизма; `SKILL.md` — тонкая агентская обёртка без своей логики установки.
+
 ## Архитектура
 
 ```
@@ -25,7 +27,7 @@ qdrant-code (этот репозиторий)
 
 | Файл | Содержимое |
 |---|---|
-| `configs/rag/qdrant-code.json` | `QDRANT_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_DEBOUNCE_MS`, `RAG_MAX_QUEUE_MS` |
+| `configs/rag/qdrant-code.json` | `QDRANT_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_DEBOUNCE_MS`, `RAG_MAX_QUEUE_MS`, `EMBED_KEY_ENV`, необязательные `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` |
 | `configs/rag/qdrant-code.sha` | коммит адаптера (40 hex), который должен быть установлен |
 
 `FORK_SHA` — **не** `.env`-ключ и не параметр конфига: это pin ревизии. ИИ-агент обновляет `.sha` и pin в `docs/ai-agent-tooling.md` при каждом новом коммите адаптера. Секреты (`EMBEDLLM_MASTER_KEY`, `QDRANT_API_KEY`) остаются только в проектном `.env` и не логируются.
@@ -38,10 +40,14 @@ qdrant-code (этот репозиторий)
 | `EMBEDDING_BASE_URL` | `http://192.168.1.230:4010/v1` |
 | `EMBEDDING_MODEL` | `qwen3-embedding:0.6b-fp16` |
 | `EMBEDDING_DIMENSIONS` | `1024` |
-| `RAG_DEBOUNCE_MS` | `400` |
-| `RAG_MAX_QUEUE_MS` | `2500` |
+| `RAG_DEBOUNCE_MS` | `5000` |
+| `RAG_MAX_QUEUE_MS` | `20000` |
+| `EMBED_KEY_ENV` | `EMBEDLLM_MASTER_KEY` — **имя** переменной в `.env`, не токен |
+| `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` | `Authorization` / `Bearer` — явные переопределения для нестандартного OpenAI-совместимого сервера; протокольный дефолт при отсутствии |
 
-Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером) и `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`). Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет.
+Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером) и `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`). Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`.
+
+`config.example.json` и `qdrant-code.sha.example` в подмодуле — шаблоны для нового consuming-проекта; адаптер их не читает. Явные интерфейсы: `CONFIG=`, `PIN=`, `ENV_FILE=`. Без них пути выводятся структурно от подмодуля: `../../configs/rag/qdrant-code.json`, `../../configs/rag/qdrant-code.sha`, `../../.env`; отсутствие файла — fail closed, подмены нет.
 
 ## Предпосылки
 
@@ -52,46 +58,55 @@ qdrant-code (этот репозиторий)
 
 ## Установка и проверка
 
-Все команды — из корня `linux_to_mac`:
+Все команды — **из подмодуля** `skills/qdrant-code`:
 
 ```bash
-# 1) Linux: Node ≥22 находится автоматически (which node → nvm) и сохраняется
-#    как локальный git config rag-index.node (в .git/config, не в версионируемых файлах).
+cd skills/qdrant-code
+
+# Пошагово
+make preparellm EMBED_URL=<url> EMBED_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
+make prepare            # Node ≥22, jq/curl/npm/SSH/Docker, локальный Qdrant :6333 с томом
+make install            # pin → clone/fetch/checkout → npm ci → Cursor + OpenCode
+make verify
+make initial-index      # MCP SDK: get_index_status → index_codebase
+
+# Или одной командой
+make setup EMBED_URL=<url> EMBED_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
+make setup RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
+make clean                        # только печатает команды оператору, ничего не удаляет
+```
+
+Значение токена никогда не передаётся в аргументах: `EMBED_KEY_ENV` — только **имя** переменной из project `.env`; `curl` в preflight формирует заголовок, но значение не печатает. Режима `local/cloud` нет — нужен любой OpenAI-совместимый endpoint.
+
+| Verb | Роль |
+|---|---|
+| `preparellm` | Проверяет явные параметры, читает токен по имени из `.env`, делает `GET {EMBED_URL}/models`, атомарно пишет конфиг через `jq` |
+| `prepare` | Проверяет Node ≥22 (`command -v node` → nvm, путь сохраняется в локальный `git config rag-index.node`), `jq`, `curl`, `npm`, SSH, Docker; поднимает Qdrant `127.0.0.1:6333` с томом `~/.local/share/qdrant-code/data` |
+| `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci` (`prepare` собирает `build/index.js`), регистрирует MCP в Cursor и OpenCode по тому же конфигу |
+| `verify` | pin/HEAD, Node, entry, клиентские конфиги, `GET /readyz` Qdrant и `/models` embedllm |
+| `initial-index` | Через MCP SDK: `get_index_status` → `index_codebase`; окружение собирается из конфига и `.env` |
+| `setup` | Оркестратор `preparellm → prepare → install → verify → initial-index`; пробрасывает `RAG_ARGS`, включая `--dry-run` |
+| `clean` | Печатает команды оператору; автоматического удаления данных нет |
+
+Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути, но новый канон — вызов из подмодуля; новые делегирующие вербы в родителе не добавляются:
+
+```bash
+# из корня linux_to_mac (legacy)
 make rag-code-install
-
-# 2) Проверка: pin, Node, каталог установки и HEAD адаптера
-make rag-code-verify
-
-# 3) Клиенты получают entry адаптера и конфигурацию
-make rag-client-install              # Cursor
-make rag-client-opencode-install     # OpenCode V2
-
-# 4) Симметричная проверка на macOS — те же три веба
 make rag-code-verify
 ```
 
-`make rag-code-install`:
-
-1. читает и проверяет `configs/rag/qdrant-code.sha` (ровно 40 hex);
-2. ищет Node ≥22: сначала `command -v node`, затем nvm; найденный путь сохраняется в `git config --local rag-index.node` (только при `--install`, только на этой машине);
-3. клонирует репозиторий в `~/.local/share/l2m-rag-mcp/qdrant-code` (переопределяется `L2M_RAG_CODE_DIR`);
-4. `git fetch origin <SHA>` и `git checkout --detach <SHA>`;
-5. `npm ci` — lifecycle-скрипт `prepare` собирает `build/index.js`;
-6. проверяет, что entry появился.
-
-На macOS используется тот же контракт, но Node ищется функцией `detect_node()` (nvm → `command -v node`), `rag-index.node` не требуется.
-
-`make rag-code-uninstall` намеренно отказывается удалять каталог автоматически: удаление machine-local данных — решение оператора.
-
-Если `make rag-code-verify` падает:
+Если цепочка падает:
 
 | Ошибка | Причина / действие |
 |---|---|
-| `rag-code: ERROR: no executable Node >=22 found` | `which node` указывает на старый Node; установить Node ≥22 (nvm) или задать `git config --local rag-index.node <path>` |
-| `rag-code: ERROR: adapter not installed at …` | сначала `make rag-code-install` |
-| `rag-code: ERROR: fork SHA mismatch` | `HEAD` расходится с `configs/rag/qdrant-code.sha` — переустановить или обновить pin после коммита адаптера |
-| `ERROR: ... missing/empty in configs/rag/qdrant-code.json` | отсутствует обязательный параметр |
-| preflight client-инсталлера | локальный Qdrant или embedllm недоступен; конфиг не записан |
+| `missing EMBED_URL` / `missing EMBED_KEY_ENV` / `missing EMBED_MODEL` / `missing EMBED_DIMENSIONS` | явный параметр не передан; подмены нет |
+| `missing <name> in …/.env` | в проектном `.env` нет переменной с этим именем |
+| `missing PIN` / `FORK_SHA invalid` | нет `../../configs/rag/qdrant-code.sha` или не 40 hex |
+| `fork SHA mismatch` | `HEAD` адаптера расходится с pin; обновить pin после push в `origin main` |
+| `no executable Node >=22 found` | установить Node ≥22 (nvm) |
+| `Qdrant /readyz unreachable` / `embed /models unreachable` | поднять сервисы; агент Docker не ставит |
+| `RAG_MAX_QUEUE_MS must be greater than RAG_DEBOUNCE_MS` | неверные тайминги в конфиге |
 
 ## Разработка в подмодуле
 
