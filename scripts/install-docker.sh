@@ -8,7 +8,14 @@ fi
 STEP=install-docker
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
-apt-get update
+official_list="$(find /etc/apt/sources.list.d -maxdepth 1 -type f \
+  \( -name 'official*' -o -name 'ubuntu.sources' \) -print -quit)"
+if [[ -n "$official_list" ]]; then
+  apt-get update -o Dir::Etc::sourcelist="$official_list" -o Dir::Etc::sourceparts=- \
+    -o APT::Get::List-Cleanup=0
+else
+  apt-get update
+fi
 apt-get install -y docker.io docker-compose-v2
 systemctl enable --now docker
 usermod -aG docker "${SUDO_USER:-$USER}" || true
