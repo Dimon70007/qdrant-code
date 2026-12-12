@@ -13,8 +13,6 @@ sudo bash "$HERE/scripts/install-docker.sh"
 for tool in jq curl npm git docker; do
   command -v "$tool" >/dev/null || die "missing $tool"
 done
-ssh_out="$(ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 || true)"
-[[ "$ssh_out" == *"successfully authenticated"* ]] || die "SSH access to adapter remote missing"
 node_bin="$(detect_node)"
 git -C "$REPO_ROOT" config --local rag-index.node "$node_bin"
 sudo docker pull "$QDRANT_IMAGE"
