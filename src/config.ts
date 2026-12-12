@@ -12,6 +12,9 @@ export type Config = {
   embedUrl: string;
   embedModel: string;
   embedDimensions: number;
+  embedKeyEnv: string;
+  authHeader: string;
+  authScheme: string;
   forkSha: string;
   nodeBin: string;
   debounceMs: number;
@@ -40,6 +43,11 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
   }).trim();
   if (!origin) throw new Error("empty git origin: refusing machine-specific collection");
   const cloneId = createHash("md5").update(repoRoot).digest("hex").slice(0, 8);
+  const debounceMs = integer(env, "RAG_DEBOUNCE_MS");
+  const maxQueueMs = integer(env, "RAG_MAX_QUEUE_MS");
+  if (maxQueueMs <= debounceMs) {
+    throw new Error("RAG_MAX_QUEUE_MS must be greater than RAG_DEBOUNCE_MS");
+  }
   return {
     repoRoot,
     qdrantUrl: required(env, "QDRANT_URL"),
@@ -47,10 +55,13 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
     embedUrl: required(env, "EMBEDLLM_BASE_URL"),
     embedModel: required(env, "EMBEDDING_MODEL"),
     embedDimensions: integer(env, "EMBEDDING_DIMENSIONS"),
+    embedKeyEnv: required(env, "EMBED_KEY_ENV"),
+    authHeader: (env.EMBED_AUTH_HEADER || "").trim() || "Authorization",
+    authScheme: (env.EMBED_AUTH_SCHEME || "").trim() || "Bearer",
     forkSha: required(env, "FORK_SHA"),
     nodeBin: required(env, "NODE_BIN"),
-    debounceMs: integer(env, "RAG_DEBOUNCE_MS"),
-    maxQueueMs: integer(env, "RAG_MAX_QUEUE_MS"),
+    debounceMs,
+    maxQueueMs,
     cloneId,
   };
 }

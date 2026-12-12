@@ -6,7 +6,9 @@ const cfg = {
   repoRoot: "/repo/clone", nodeBin: "/opt/node/bin/node",
   qdrantUrl: "http://127.0.0.1:6333", collection: "code_abcd1234",
   embedUrl: "http://192.168.1.230:4010/v1", embedModel: "qwen3-embedding:0.6b-fp16",
-  embedDimensions: 1024, forkSha: "bcd08b7", debounceMs: 400, maxQueueMs: 2500,
+  embedDimensions: 1024, embedKeyEnv: "EMBEDLLM_MASTER_KEY",
+  authHeader: "Authorization", authScheme: "Bearer",
+  forkSha: "bcd08b7", debounceMs: 5000, maxQueueMs: 20000,
   cloneId: "abcd1234",
 } as Config;
 
