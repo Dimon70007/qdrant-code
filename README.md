@@ -58,40 +58,48 @@ qdrant-code (этот репозиторий)
 
 ## Установка и проверка
 
-Все команды — **из подмодуля** `skills/qdrant-code`:
+Все команды — **из подмодуля** `skills/qdrant-code`. Ровно семь verb'ов:
 
 ```bash
 cd skills/qdrant-code
 
-# Пошагово
 make preparellm EMBED_URL=<url> EMBED_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
-make prepare            # Node ≥22, jq/curl/npm/SSH/Docker, локальный Qdrant :6333 с томом
-make install            # pin → clone/fetch/checkout → npm ci → Cursor + OpenCode
-make verify
-make initial-index      # MCP SDK: get_index_status → index_codebase
+make prepare    # ВСЕ зависимости: Node ≥22, jq/curl/npm, SSH, Docker (+демон и образ Qdrant)
+make install    # ВСЯ установка qdrant-code: pin → clone/fetch/checkout → npm ci → MCP в Cursor/OpenCode
+make start      # запуск окружения: docker run/start → /readyz и /models → get_index_status → index_codebase
+make stop
+make restart
+make clean      # только печатает команды оператору, ничего не удаляет
 
-# Или одной командой
-make setup EMBED_URL=<url> EMBED_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
-make setup RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
-make clean                        # только печатает команды оператору, ничего не удаляет
+make start RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
 ```
+
+`verify`, `initial-index` и `setup` больше **не являются Make-целями**: проверки вошли в `install`/`start`, первый индекс выполняется из `start`, а последовательность задана порядком вызовов. Скрипты `verify.sh` и `initial-index.sh|mjs` остаются внутренними.
 
 Значение токена никогда не передаётся в аргументах: `EMBED_KEY_ENV` — только **имя** переменной из project `.env`; `curl` в preflight формирует заголовок, но значение не печатает. Режима `local/cloud` нет — нужен любой OpenAI-совместимый endpoint.
 
 | Verb | Роль |
 |---|---|
 | `preparellm` | Проверяет явные параметры, читает токен по имени из `.env`, делает `GET {EMBED_URL}/models`, атомарно пишет конфиг через `jq` |
-| `prepare` | Проверяет Node ≥22 (`command -v node` → nvm, путь сохраняется в локальный `git config rag-index.node`), `jq`, `curl`, `npm`, SSH, Docker; поднимает Qdrant `127.0.0.1:6333` с томом `~/.local/share/qdrant-code/data` |
-| `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci` (`prepare` собирает `build/index.js`), регистрирует MCP в Cursor и OpenCode по тому же конфигу |
-| `verify` | pin/HEAD, Node, entry, клиентские конфиги, `GET /readyz` Qdrant и `/models` embedllm |
-| `initial-index` | Через MCP SDK: `get_index_status` → `index_codebase`; окружение собирается из конфига и `.env` |
-| `setup` | Оркестратор `preparellm → prepare → install → verify → initial-index`; пробрасывает `RAG_ARGS`, включая `--dry-run` |
+| `prepare` | Устанавливает зависимости: Node ≥22 (`command -v node` → nvm), `jq`, `curl`, `npm`, SSH, Docker через `sudo scripts/install-docker.sh` (root-guard), `systemctl enable --now docker`, `docker pull` образа Qdrant; найденный Node сохраняется в локальный `git config rag-index.node`. Контейнер не создаётся |
+| `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci`, регистрирует MCP в Cursor и OpenCode, проверяет pin/HEAD/entry/клиентские конфиги |
+| `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
+| `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
 | `clean` | Печатает команды оператору; автоматического удаления данных нет |
 
-Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути, но новый канон — вызов из подмодуля; новые делегирующие вербы в родителе не добавляются:
+Подмодуль не ссылается на файлы вне своего дерева: `sudo` живёт только в `scripts/install-docker.sh`, который отказывается работать без root. Остальные шаги идут от пользователя, чтобы nvm, SSH и `$HOME` оставались пользовательскими.
+
+Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути; корневыеDelegates — `make qdrant-code-setup|start|stop|restart|clean`:
 
 ```bash
-# из корня linux_to_mac (legacy)
+# из корня linux_to_mac
+make qdrant-code-setup
+make qdrant-code-start|stop|restart|clean
+```
+
+Из корня доступен и legacy-путь TASK-125 (для старых конфигураций):
+
+```bash
 make rag-code-install
 make rag-code-verify
 ```
@@ -105,7 +113,7 @@ make rag-code-verify
 | `missing PIN` / `FORK_SHA invalid` | нет `../../configs/rag/qdrant-code.sha` или не 40 hex |
 | `fork SHA mismatch` | `HEAD` адаптера расходится с pin; обновить pin после push в `origin main` |
 | `no executable Node >=22 found` | установить Node ≥22 (nvm) |
-| `Qdrant /readyz unreachable` / `embed /models unreachable` | поднять сервисы; агент Docker не ставит |
+| `Qdrant /readyz unreachable` / `embed /models unreachable` | выполнить `make prepare` (установит Docker и образ) и `make start`; агент привилегированные команды не запускает |
 | `RAG_MAX_QUEUE_MS must be greater than RAG_DEBOUNCE_MS` | неверные тайминги в конфиге |
 
 ## Разработка в подмодуле
