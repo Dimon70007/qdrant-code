@@ -17,4 +17,10 @@ git -C "$INSTALL_DIR" checkout --quiet --detach "$pin"
 ( cd "$INSTALL_DIR" && PATH="$(dirname "$node_bin"):$PATH" npm ci )
 [[ -f "$entry" ]] || die "adapter build missing at $entry"
 bash "$HERE/scripts/register-clients.sh"
+jq -e '.EMBED_KEY_ENV and .RAG_DEBOUNCE_MS and .RAG_MAX_QUEUE_MS' "$CONFIG" >/dev/null \
+  || die "incomplete $CONFIG"
+jq -e '.mcpServers["qdrant-code"]' "$HOME/.cursor/mcp.json" >/dev/null \
+  || die "Cursor MCP entry missing"
+jq -e '.mcp.servers["qdrant-code"]' "$HOME/.config/opencode/opencode.json" >/dev/null \
+  || die "OpenCode MCP entry missing"
 log "installed $entry @ $pin"
