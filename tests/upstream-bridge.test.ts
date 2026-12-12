@@ -1,0 +1,27 @@
+import { describe, expect, it, vi } from "vitest";
+import { UpstreamBridge, upstreamEntry } from "../src/upstream-bridge.js";
+import type { Config } from "../src/config.js";
+
+const cfg = {
+  repoRoot: "/repo/clone", nodeBin: "/opt/node/bin/node",
+  qdrantUrl: "http://127.0.0.1:6333", collection: "code_abcd1234",
+  embedUrl: "http://192.168.1.230:4010/v1", embedModel: "qwen3-embedding:0.6b-fp16",
+  embedDimensions: 1024, forkSha: "bcd08b7", debounceMs: 400, maxQueueMs: 2500,
+  cloneId: "abcd1234",
+} as Config;
+
+describe("UpstreamBridge", () => {
+  it("resolves the pinned upstream entry from the adapter package", () => {
+    expect(upstreamEntry(process.cwd())).toMatch(/@mhalder\/qdrant-mcp-server\/build\/index\.js$/);
+  });
+
+  it("forwards tool calls through the MCP client", async () => {
+    const callTool = vi.fn().mockResolvedValue({ content: [{ text: "ok" }] });
+    const bridge = new UpstreamBridge(cfg, { callTool } as any);
+    const result = await bridge.callTool("get_index_status", { path: cfg.repoRoot });
+    expect(callTool).toHaveBeenCalledWith(
+      { name: "get_index_status", arguments: { path: cfg.repoRoot } }, undefined, expect.any(Object),
+    );
+    expect(result.content[0].text).toBe("ok");
+  });
+});
