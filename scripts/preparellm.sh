@@ -5,8 +5,8 @@ STEP=preparellm
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 
-config="${CONFIG:-$HERE/../configs/rag/qdrant-code.json}"
-env_file="${ENV_FILE:-$HERE/../.env}"
+config="${CONFIG:-$HERE/../../configs/rag/qdrant-code.json}"
+env_file="${ENV_FILE:-$HERE/../../.env}"
 
 for name in EMBED_URL EMBED_KEY_ENV EMBED_MODEL EMBED_DIMENSIONS; do
   value="${!name:-}"
