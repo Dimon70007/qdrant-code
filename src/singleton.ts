@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export type InstanceInfo = {
@@ -51,6 +51,39 @@ function instanceProcessMatches(info: InstanceInfo): boolean {
   } catch { return false; }
 }
 
+export function isQdrantCodeProcess(cmdline: string): boolean {
+  const text = cmdline.replace(/\0/g, " ");
+  return text.includes("/qdrant-code/") && (
+    text.includes("build/index.js") || text.includes("@mhalder/qdrant-mcp-server")
+  );
+}
+
+export async function discoverInstancePids(): Promise<number[]> {
+  const found: number[] = [];
+  if (existsSync("/proc")) {
+    for (const name of readdirSync("/proc")) {
+      if (!/^\d+$/.test(name)) continue;
+      const pid = Number(name);
+      if (pid === process.pid) continue;
+      try {
+        const cmd = readFileSync(`/proc/${name}/cmdline`, "utf8");
+        if (isQdrantCodeProcess(cmd)) found.push(pid);
+      } catch { /* process exited between listing and read */ }
+    }
+    return found;
+  }
+  try {
+    const body = execFileSync("ps", ["-eo", "pid=,command="], { encoding: "utf8" });
+    for (const line of body.split("\n")) {
+      const match = line.trim().match(/^(\d+)\s+(.*)$/);
+      if (!match) continue;
+      const pid = Number(match[1]);
+      if (pid !== process.pid && isQdrantCodeProcess(match[2])) found.push(pid);
+    }
+  } catch { /* no process listing available */ }
+  return found;
+}
+
 function readLock(path: string): InstanceInfo | null {
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -91,15 +124,19 @@ export async function acquireInstance(params: {
       `qdrant-code instance already running (pid ${existing!.pid}) with the same configuration; refusing duplicate`,
     );
   }
-  if (existing) {
-    if (decision === "takeover") {
-      try { process.kill(existing.pid, "SIGTERM"); } catch { /* raced with exit */ }
-      if (!(await waitForExit(existing.pid, 3000))) {
-        throw new Error(
-          `qdrant-code stale instance pid ${existing.pid} did not exit after SIGTERM; refusing to start`,
-        );
-      }
+  const targets = new Set(await discoverInstancePids());
+  if (existing && pidAlive(existing.pid) && matches) targets.add(existing.pid);
+  targets.delete(process.pid);
+  for (const pid of targets) {
+    if (!pidAlive(pid)) continue;
+    try { process.kill(pid, "SIGTERM"); } catch { /* raced with exit */ }
+    if (!(await waitForExit(pid, 3000))) {
+      throw new Error(
+        `qdrant-code stale instance pid ${pid} did not exit after SIGTERM; refusing to start`,
+      );
     }
+  }
+  if (existing) {
     try { unlinkSync(path); } catch { /* already removed by the exiting instance */ }
   }
   writeFileSync(path, `${JSON.stringify(ours, null, 2)}\n`);

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { decideLock, instanceFingerprint, instanceLockPath } from "../src/singleton.js";
+import { decideLock, discoverInstancePids, instanceFingerprint, instanceLockPath, isQdrantCodeProcess } from "../src/singleton.js";
 
 const ours = { pid: 222, fingerprint: "new-fp" };
 const existing = (over: Record<string, unknown> = {}) => ({
@@ -58,5 +58,23 @@ describe("lock location", () => {
   it("stays inside the project log directory", () => {
     expect(instanceLockPath("/repo"))
       .toBe(join("/repo", "logs", "qdrant-code", "instance.lock"));
+  });
+});
+
+describe("unregistered process discovery", () => {
+  it("recognises the adapter and upstream server command lines", () => {
+    expect(isQdrantCodeProcess("/node /home/u/.local/share/l2m-rag-mcp/qdrant-code/build/index.js"))
+      .toBe(true);
+    expect(isQdrantCodeProcess(
+      "/node /home/u/.local/share/l2m-rag-mcp/qdrant-code/node_modules/@mhalder/qdrant-mcp-server/build/index.js",
+    )).toBe(true);
+  });
+
+  it("ignores unrelated node servers", () => {
+    expect(isQdrantCodeProcess("/node /home/u/lsp-mcp-server/dist/index.js")).toBe(false);
+  });
+
+  it("returns a pid list", async () => {
+    expect(Array.isArray(await discoverInstancePids())).toBe(true);
   });
 });

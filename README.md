@@ -96,7 +96,7 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci`, регистрирует MCP в Cursor и OpenCode, проверяет pin/HEAD/entry/клиентские конфиги |
 | `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
-| `stop-instance` | Читает `logs/qdrant-code/instance.lock`; живой процесс с отпечатком конфига получает `SIGTERM` (ожидание выхода до 3 с, без принудительного kill), мёртвый или чужой pid — lock удаляется. Корневой `qdrant-code-setup` вызывает его до `preparellm` |
+| `stop-instance` | Ищет живые серверы qdrant-code по cmdline (`/proc` на Linux, `ps` на macOS), дополнительно читает `logs/qdrant-code/instance.lock`; найденные процессы получают `SIGTERM` (ожидание до 3 с, без принудительного kill), lock удаляется. Работает и без lock'а — для инстансов, запущенных до появления guard'а. Корневой `qdrant-code-setup` вызывает его до `preparellm` |
 | `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает каталоги в backup и убирает MCP-записи, затем проверяет результат (`clean: verified`) |
 | `clear-index` | Удаляет только вычисленную коллекцию Qdrant через `DELETE /collections/<name>`; без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo и без работы с файлами |
 
