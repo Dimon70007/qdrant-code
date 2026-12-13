@@ -54,7 +54,11 @@ const child = new StdioClientTransport({
 const client = new Client({ name: "qdrant-code-initial-index", version: "1.0.0" });
 await client.connect(child);
 const status = await client.callTool({ name: "get_index_status", arguments: { path: repoRoot } });
-await client.callTool({ name: "index_codebase", arguments: { path: repoRoot } });
+await client.callTool(
+  { name: "index_codebase", arguments: { path: repoRoot } },
+  undefined,
+  { timeout: 30 * 60 * 1000, resetTimeoutOnProgress: true },
+);
 console.log(`initial-index: get_index_status ok, index_codebase requested (${pin})`);
 await client.close();
 void status;
