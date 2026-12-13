@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import chokidar from "chokidar";
@@ -14,11 +15,29 @@ export function readIgnorePatterns(root: string): string[] {
   return [".git/**", ...patterns];
 }
 
+export function trackedFiles(root: string): string[] {
+  const out = execFileSync("git", ["ls-files", "-s", "-z"], {
+    cwd: root, encoding: "utf8",
+  });
+  return out.split("\0").flatMap((entry) => {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) return [];
+    const mode = entry.slice(0, tab).trim().split(/\s+/)[0];
+    if (mode === "160000") return [];
+    return [entry.slice(tab + 1)];
+  });
+}
+
 export function startWatcher(cfg: Config, enqueue: (job: Job) => void): () => void {
-  const watcher = chokidar.watch(cfg.repoRoot, {
+  const files = trackedFiles(cfg.repoRoot).map((path) => join(cfg.repoRoot, path));
+  if (files.length === 0) return () => {};
+  const watcher = chokidar.watch(files, {
     ignored: readIgnorePatterns(cfg.repoRoot),
     ignoreInitial: true,
     awaitWriteFinish: { stabilityThreshold: cfg.debounceMs, pollInterval: 100 },
+  });
+  watcher.on("error", (error) => {
+    console.error(`watcher: ${(error as NodeJS.ErrnoException).code ?? "error"} (path skipped)`);
   });
   const send = (path: string, kind: Job["kind"]) => enqueue({ path: relative(cfg.repoRoot, path), kind });
   watcher.on("add", (p) => send(p, "upsert"));
