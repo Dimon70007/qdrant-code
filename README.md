@@ -76,7 +76,7 @@ make install    # ВСЯ установка qdrant-code: pin → clone/fetch/che
 make start      # запуск окружения: docker run/start → /readyz и /models → get_index_status → index_codebase
 make stop
 make restart
-make clean      # только печатает команды оператору, ничего не удаляет
+CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE make clean   # реально удаляет и проверяет результат
 CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию индекса Qdrant
 
 make start RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
@@ -93,7 +93,7 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci`, регистрирует MCP в Cursor и OpenCode, проверяет pin/HEAD/entry/клиентские конфиги |
 | `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
-| `clean` | Печатает команды оператору; автоматического удаления данных нет |
+| `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает каталоги в backup и убирает MCP-записи, затем проверяет результат (`clean: verified`) |
 | `clear-index` | Удаляет только вычисленную коллекцию Qdrant через `DELETE /collections/<name>`; без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo и без работы с файлами |
 
 Подмодуль не ссылается на файлы вне своего дерева: `sudo` живёт только в `scripts/install-docker.sh`, который отказывается работать без root. Остальные шаги идут от пользователя, чтобы nvm, SSH и `$HOME` оставались пользовательскими.
