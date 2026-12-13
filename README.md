@@ -14,10 +14,16 @@ Cursor / OpenCode (stdio MCP, имена инструментов без изм�
         ▼
 qdrant-code (этот репозиторий)
         ├── upstream-bridge ──stdio MCP──▶ @mhalder/qdrant-mcp-server@3.3.5
+        │                                      │
+        │                                      ▼
+        │                             embedllm .230:4010/v1
+        │                             (embeddings, OPENAI_API_KEY из проект .env)
         ├── tracked-file watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
         ├── config ── явные обязательные поля, fail closed
         └── local Qdrant ── QDRANT_URL с loopback, коллекция на клон
 ```
+
+`qdrant-code` не вычисляет embeddings сам: upstream `@mhalder/qdrant-mcp-server` получает OpenAI-совместимый endpoint из `EMBEDDING_BASE_URL` (подаётся адаптером как `EMBEDLLM_BASE_URL`) и ключ из `EMBED_KEY_ENV` через `OPENAI_API_KEY`. Preflight `make preparellm` проверяет `GET {EMBED_URL}/models`, а `make start` повторяет проверку `/models` перед первым индексом.
 
 Имена инструментов: `index_codebase`, `reindex_changes`, `search_code`, `semantic_search`, `get_index_status`, `list_collections`, `get_collection_info`, `hybrid_search`, `search_git_history`, `index_git_history`. `rag-project-search` не требует правок.
 
