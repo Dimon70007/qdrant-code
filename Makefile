@@ -30,7 +30,7 @@ QDRANT_IMAGE ?= qdrant/qdrant:v1.12.3
 NODE_BIN ?=
 export FORK_URL INSTALL_DIR QDRANT_DATA_DIR QDRANT_IMAGE NODE_BIN REPO_ROOT
 
-.PHONY: prepare install start stop restart clean clear-index
+.PHONY: prepare install start stop stop-instance restart clean clear-index
 prepare:
 	@bash "$(HERE)/scripts/prepare.sh"
 install:
@@ -39,6 +39,8 @@ start:
 	@bash "$(HERE)/scripts/start.sh"
 stop:
 	@bash "$(HERE)/scripts/stop.sh"
+stop-instance:
+	@bash "$(HERE)/scripts/stop-instance.sh"
 restart:
 	@bash "$(HERE)/scripts/restart.sh"
 clean:

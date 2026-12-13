@@ -8,10 +8,17 @@ import { UpstreamBridge, upstreamEntry } from "./upstream-bridge.js";
 import { AsyncQueue } from "./queue.js";
 import { startWatcher } from "./watcher.js";
 import { createServer } from "./mcp-server.js";
+import { acquireInstance } from "./singleton.js";
 
 const cfg = loadConfig(process.env, process.cwd());
 const embedKey = (process.env[cfg.embedKeyEnv] || "").trim();
 if (!embedKey) throw new Error(`missing ${cfg.embedKeyEnv}: refusing silent substitution`);
+await acquireInstance({
+  repoRoot: cfg.repoRoot,
+  embedModel: cfg.embedModel,
+  forkSha: cfg.forkSha,
+  entry: upstreamEntry(cfg.repoRoot),
+});
 const child = new StdioClientTransport({
   command: cfg.nodeBin,
   args: [upstreamEntry(cfg.repoRoot)],

@@ -65,7 +65,7 @@ qdrant-code (этот репозиторий)
 
 ## Установка и проверка
 
-Все команды — **из подмодуля** `skills/qdrant-code`. Восемь verb'ов (восьмой добавлен для очистки индекса):
+Все команды — **из подмодуля** `skills/qdrant-code`. Девять verb'ов (девятый добавлен для остановки прежнего MCP-инстанса):
 
 ```bash
 cd skills/qdrant-code
@@ -75,6 +75,7 @@ make prepare    # ВСЕ зависимости: Node ≥22, jq/curl/npm, SSH, D
 make install    # ВСЯ установка qdrant-code: pin → clone/fetch/checkout → npm ci → MCP в Cursor/OpenCode
 make start      # запуск окружения: docker run/start → /readyz и /models → get_index_status → index_codebase
 make stop
+make stop-instance   # останавливает прежний MCP-инстанс по pid-локу перед переустановкой
 make restart
 CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE make clean   # реально удаляет и проверяет результат
 CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию индекса Qdrant
@@ -83,6 +84,8 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 ```
 
 `verify`, `initial-index` и `setup` больше **не являются Make-целями**: проверки вошли в `install`/`start`, первый индекс выполняется из `start`, а последовательность задана порядком вызовов. Скрипты `verify.sh` и `initial-index.sh|mjs` остаются внутренними.
+
+Адаптер регистрирует свой pid в `logs/qdrant-code/instance.lock` с отпечатком `EMBEDDING_MODEL`/`FORK_SHA`/entry. При старте живой инстанс с другим отпечатком заменяется через `SIGTERM`; живой дубль с тем же отпечатком отклоняется; мёртвый или переиспользованный pid-лок перезахватывается. Это убирает ситуацию, когда прежний watcher после перегенерации конфига продолжал звонить в embedllm со старой моделью.
 
 Значения токенов никогда не передаются в аргументах: `EMBED_KEY_ENV` и `QDRANT_KEY_ENV` — только **имена** переменных из project `.env`; `curl` в preflight формирует заголовок, но значение не печатает. Режима `local/cloud` нет — нужен любой OpenAI-совместимый endpoint.
 
@@ -93,6 +96,7 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci`, регистрирует MCP в Cursor и OpenCode, проверяет pin/HEAD/entry/клиентские конфиги |
 | `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
+| `stop-instance` | Читает `logs/qdrant-code/instance.lock`; живой процесс с отпечатком конфига получает `SIGTERM` (ожидание выхода до 3 с, без принудительного kill), мёртвый или чужой pid — lock удаляется. Корневой `qdrant-code-setup` вызывает его до `preparellm` |
 | `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает каталоги в backup и убирает MCP-записи, затем проверяет результат (`clean: verified`) |
 | `clear-index` | Удаляет только вычисленную коллекцию Qdrant через `DELETE /collections/<name>`; без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo и без работы с файлами |
 
