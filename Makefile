@@ -7,6 +7,7 @@ CONFIG ?= $(REPO_ROOT)/configs/rag/qdrant-code.json
 PIN ?= $(REPO_ROOT)/configs/rag/qdrant-code.sha
 ENV_FILE ?= $(REPO_ROOT)/.env
 RAG_ARGS ?=
+CONFIRM_CLEAR_INDEX ?=
 
 # Explicit embedding parameters. No token, no mode selector.
 EMBED_URL ?=
@@ -14,7 +15,7 @@ EMBED_KEY_ENV ?=
 EMBED_MODEL ?=
 EMBED_DIMENSIONS ?=
 
-export CONFIG PIN ENV_FILE RAG_ARGS
+export CONFIG PIN ENV_FILE RAG_ARGS CONFIRM_CLEAR_INDEX
 export EMBED_URL EMBED_KEY_ENV EMBED_MODEL EMBED_DIMENSIONS
 
 .PHONY: preparellm
@@ -28,7 +29,7 @@ QDRANT_IMAGE ?= qdrant/qdrant:v1.12.3
 NODE_BIN ?=
 export FORK_URL INSTALL_DIR QDRANT_DATA_DIR QDRANT_IMAGE NODE_BIN REPO_ROOT
 
-.PHONY: prepare install start stop restart clean
+.PHONY: prepare install start stop restart clean clear-index
 prepare:
 	@bash "$(HERE)/scripts/prepare.sh"
 install:
@@ -41,3 +42,5 @@ restart:
 	@bash "$(HERE)/scripts/restart.sh"
 clean:
 	@bash "$(HERE)/scripts/clean.sh"
+clear-index:
+	@bash "$(HERE)/scripts/clear-index.sh"

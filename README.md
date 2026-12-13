@@ -4,7 +4,7 @@
 
 В `linux_to_mac` этот репозиторий подключён как подмодуль `skills/qdrant-code`. Изменения кода делаются **в подмодуле**, коммитируются здесь и pushes в `origin main` до установки: инсталлер делает `git fetch origin <SHA>`, поэтому не запушенный коммит недоступен.
 
-Канон установки — self-service из подмодуля: `cd skills/qdrant-code && make setup EMBED_URL=… EMBED_KEY_ENV=… EMBED_MODEL=… EMBED_DIMENSIONS=…`. `Makefile` подмодуля — единственный источник правды механизма; `SKILL.md` — тонкая агентская обёртка без своей логики установки.
+Канон установки — self-service из подмодуля: `cd skills/qdrant-code && make preparellm EMBED_URL=… EMBED_KEY_ENV=… QDRANT_KEY_ENV=… EMBED_MODEL=… EMBED_DIMENSIONS=…`, затем `make prepare install start`. `Makefile` подмодуля — единственный источник правды механизма; `SKILL.md` — тонкая агентская обёртка без своей логики установки.
 
 ## Архитектура
 
@@ -59,7 +59,7 @@ qdrant-code (этот репозиторий)
 
 ## Установка и проверка
 
-Все команды — **из подмодуля** `skills/qdrant-code`. Ровно семь verb'ов:
+Все команды — **из подмодуля** `skills/qdrant-code`. Восемь verb'ов (восьмой добавлен для очистки индекса):
 
 ```bash
 cd skills/qdrant-code
@@ -71,6 +71,7 @@ make start      # запуск окружения: docker run/start → /readyz 
 make stop
 make restart
 make clean      # только печатает команды оператору, ничего не удаляет
+CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию индекса Qdrant
 
 make start RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
 ```
@@ -87,10 +88,11 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
 | `clean` | Печатает команды оператору; автоматического удаления данных нет |
+| `clear-index` | Удаляет только вычисленную коллекцию Qdrant через `DELETE /collections/<name>`; без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo и без работы с файлами |
 
 Подмодуль не ссылается на файлы вне своего дерева: `sudo` живёт только в `scripts/install-docker.sh`, который отказывается работать без root. Остальные шаги идут от пользователя, чтобы nvm, SSH и `$HOME` оставались пользовательскими.
 
-Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути; корневыеDelegates — `make qdrant-code-setup|start|stop|restart|clean`:
+Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути; корневыеDelegates — `make qdrant-code-setup|start|stop|restart|clean|clear-index`:
 
 ```bash
 # из корня linux_to_mac
