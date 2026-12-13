@@ -27,7 +27,7 @@ qdrant-code (этот репозиторий)
 
 | Файл | Содержимое |
 |---|---|
-| `configs/rag/qdrant-code.json` | `QDRANT_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_DEBOUNCE_MS`, `RAG_MAX_QUEUE_MS`, `EMBED_KEY_ENV`, необязательные `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` |
+| `configs/rag/qdrant-code.json` | `QDRANT_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_DEBOUNCE_MS`, `RAG_MAX_QUEUE_MS`, `EMBED_KEY_ENV`, `QDRANT_KEY_ENV`, необязательные `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` |
 | `configs/rag/qdrant-code.sha` | коммит адаптера (40 hex), который должен быть установлен |
 
 `FORK_SHA` — **не** `.env`-ключ и не параметр конфига: это pin ревизии. ИИ-агент обновляет `.sha` и pin в `docs/ai-agent-tooling.md` при каждом новом коммите адаптера. Секреты (`EMBEDLLM_MASTER_KEY`, `QDRANT_API_KEY`) остаются только в проектном `.env` и не логируются.
@@ -43,6 +43,7 @@ qdrant-code (этот репозиторий)
 | `RAG_DEBOUNCE_MS` | `5000` |
 | `RAG_MAX_QUEUE_MS` | `20000` |
 | `EMBED_KEY_ENV` | `EMBEDLLM_MASTER_KEY` — **имя** переменной в `.env`, не токен |
+| `QDRANT_KEY_ENV` | `QDRANT_API_KEY` — **имя** переменной в `.env`, не токен |
 | `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` | `Authorization` / `Bearer` — явные переопределения для нестандартного OpenAI-совместимого сервера; протокольный дефолт при отсутствии |
 
 Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером) и `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`). Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`.
@@ -63,7 +64,7 @@ qdrant-code (этот репозиторий)
 ```bash
 cd skills/qdrant-code
 
-make preparellm EMBED_URL=<url> EMBED_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
+make preparellm EMBED_URL=<url> EMBED_KEY_ENV=<env-name> QDRANT_KEY_ENV=<env-name> EMBED_MODEL=<model> EMBED_DIMENSIONS=<int>
 make prepare    # ВСЕ зависимости: Node ≥22, jq/curl/npm, SSH, Docker (+демон и образ Qdrant)
 make install    # ВСЯ установка qdrant-code: pin → clone/fetch/checkout → npm ci → MCP в Cursor/OpenCode
 make start      # запуск окружения: docker run/start → /readyz и /models → get_index_status → index_codebase
@@ -76,7 +77,7 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 
 `verify`, `initial-index` и `setup` больше **не являются Make-целями**: проверки вошли в `install`/`start`, первый индекс выполняется из `start`, а последовательность задана порядком вызовов. Скрипты `verify.sh` и `initial-index.sh|mjs` остаются внутренними.
 
-Значение токена никогда не передаётся в аргументах: `EMBED_KEY_ENV` — только **имя** переменной из project `.env`; `curl` в preflight формирует заголовок, но значение не печатает. Режима `local/cloud` нет — нужен любой OpenAI-совместимый endpoint.
+Значения токенов никогда не передаются в аргументах: `EMBED_KEY_ENV` и `QDRANT_KEY_ENV` — только **имена** переменных из project `.env`; `curl` в preflight формирует заголовок, но значение не печатает. Режима `local/cloud` нет — нужен любой OpenAI-совместимый endpoint.
 
 | Verb | Роль |
 |---|---|
@@ -108,7 +109,7 @@ make rag-code-verify
 
 | Ошибка | Причина / действие |
 |---|---|
-| `missing EMBED_URL` / `missing EMBED_KEY_ENV` / `missing EMBED_MODEL` / `missing EMBED_DIMENSIONS` | явный параметр не передан; подмены нет |
+| `missing EMBED_URL` / `missing EMBED_KEY_ENV` / `missing QDRANT_KEY_ENV` / `missing EMBED_MODEL` / `missing EMBED_DIMENSIONS` | явный параметр не передан; подмены нет |
 | `missing <name> in …/.env` | в проектном `.env` нет переменной с этим именем |
 | `missing PIN` / `FORK_SHA invalid` | нет `../../configs/rag/qdrant-code.sha` или не 40 hex |
 | `fork SHA mismatch` | `HEAD` адаптера расходится с pin; обновить pin после push в `origin main` |

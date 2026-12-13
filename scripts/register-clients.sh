@@ -10,6 +10,8 @@ entry="$INSTALL_DIR/build/index.js"
 pin="$(tr -d '[:space:]' < "$PIN")"
 embed_key_env="$(jq -r '.EMBED_KEY_ENV // empty' "$CONFIG")"
 [[ -n "$embed_key_env" ]] || die "EMBED_KEY_ENV missing in $CONFIG"
+qdrant_key_env="$(jq -r '.QDRANT_KEY_ENV // empty' "$CONFIG")"
+[[ -n "$qdrant_key_env" ]] || die "QDRANT_KEY_ENV missing in $CONFIG"
 token="$(read_env_value "$embed_key_env" "$ENV_FILE")" || die "missing $embed_key_env in $ENV_FILE"
 
 env_json="$(jq -n \
@@ -36,12 +38,13 @@ cursor_base='{}'
 printf '%s' "$cursor_base" | jq -e 'type == "object"' >/dev/null || die "$cursor is not a JSON object"
 cursor_tmp="$(mktemp "${cursor}.XXXXXX")"
 printf '%s' "$cursor_base" | jq --arg node "$node_bin" --arg entry "$entry" \
-  --arg envfile "$ENV_FILE" --argjson env "$env_json" --arg keyenv "$embed_key_env" '
+  --arg envfile "$ENV_FILE" --argjson env "$env_json" --arg keyenv "$embed_key_env" \
+  --arg qkeyenv "$qdrant_key_env" '
   .mcpServers["qdrant-code"] = {
     type: "stdio", command: $node, args: [$entry], envFile: $envfile,
     env: ($env + {
-      OPENAI_API_KEY: ("${env:" + $keyenv + "}"),
-      QDRANT_API_KEY: "${env:QDRANT_API_KEY}"
+      ($keyenv): ("${env:" + $keyenv + "}"),
+      ($qkeyenv): ("${env:" + $qkeyenv + "}")
     })
   }' > "$cursor_tmp"
 ( umask 077; mv "$cursor_tmp" "$cursor" )
@@ -49,7 +52,7 @@ printf '%s' "$cursor_base" | jq --arg node "$node_bin" --arg entry "$entry" \
 secrets="$HOME/.config/opencode/secrets"
 mkdir -p "$secrets" && chmod 700 "$secrets"
 ( umask 077; printf '%s' "$token" > "$secrets/embedllm-master-key" )
-qkey="$(read_env_value QDRANT_API_KEY "$ENV_FILE" || true)"
+qkey="$(read_env_value "$qdrant_key_env" "$ENV_FILE" || true)"
 [[ -n "$qkey" ]] && ( umask 077; printf '%s' "$qkey" > "$secrets/qdrant-api-key" )
 unset token qkey
 
@@ -61,13 +64,14 @@ printf '%s' "$oc_base" | jq -e 'type == "object"' >/dev/null || die "$opencode i
 oc_tmp="$(mktemp "${opencode}.XXXXXX")"
 printf '%s' "$oc_base" | jq --arg node "$node_bin" --arg entry "$entry" \
   --arg ekey "$secrets/embedllm-master-key" --arg qkey "$secrets/qdrant-api-key" \
+  --arg keyenv "$embed_key_env" --arg qkeyenv "$qdrant_key_env" \
   --argjson env "$env_json" '
   .["$schema"] //= "https://opencode.ai/config.json"
   | .mcp.servers["qdrant-code"] = {
       type: "local", command: [$node, $entry],
       environment: ($env + {
-        OPENAI_API_KEY: ("{file:" + $ekey + "}"),
-        QDRANT_API_KEY: ("{file:" + $qkey + "}")
+        ($keyenv): ("{file:" + $ekey + "}"),
+        ($qkeyenv): ("{file:" + $qkey + "}")
       }),
       codemode: false, protocol: "legacy", timeout: {startup: 30000}
     }' > "$oc_tmp"

@@ -24,6 +24,8 @@ const envFile = Object.fromEntries(
 );
 const token = envFile[cfg.EMBED_KEY_ENV];
 if (!token) throw new Error(`missing ${cfg.EMBED_KEY_ENV} in ${envFilePath}`);
+const qkey = envFile[cfg.QDRANT_KEY_ENV];
+if (!qkey) throw new Error(`missing ${cfg.QDRANT_KEY_ENV} in ${envFilePath}`);
 const entry = `${installDir}/build/index.js`;
 const child = new StdioClientTransport({
   command: process.env.NODE_BIN,
@@ -45,7 +47,8 @@ const child = new StdioClientTransport({
     RAG_MAX_QUEUE_MS: String(cfg.RAG_MAX_QUEUE_MS),
     EMBEDDING_PROVIDER: "openai",
     OPENAI_BASE_URL: cfg.EMBEDDING_BASE_URL,
-    OPENAI_API_KEY: token,
+    [cfg.EMBED_KEY_ENV]: token,
+    [cfg.QDRANT_KEY_ENV]: qkey,
   },
 });
 const client = new Client({ name: "qdrant-code-initial-index", version: "1.0.0" });

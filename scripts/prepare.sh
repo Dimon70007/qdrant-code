@@ -5,7 +5,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 
 if is_dry_run; then
-  log "dry-run: would install dependencies (Node>=22, jq/curl/npm, SSH, Docker) and pull Qdrant image"
+  log "dry-run: would install dependencies (Node>=22, jq/curl/npm, Docker) and pull Qdrant image"
   exit 0
 fi
 
