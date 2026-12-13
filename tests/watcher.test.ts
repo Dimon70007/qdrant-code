@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readIgnorePatterns, trackedFiles } from "../src/watcher.js";
 
@@ -15,9 +15,18 @@ describe("readIgnorePatterns", () => {
 });
 
 describe("trackedFiles", () => {
-  it("returns project files without gitlinks or directory entries", () => {
+  it("returns project files without directory entries", () => {
     const files = trackedFiles(process.cwd());
     expect(files).toContain("src/index.ts");
+    expect(files.every((file) => !file.includes(".git/"))).toBe(true);
+  });
+
+  it("includes tracked files inside gitlink submodules", () => {
+    const root = resolve(process.cwd(), "../..");
+    const files = trackedFiles(root);
+    expect(files).toContain("skills/qdrant-code/src/watcher.ts");
+    expect(files).toContain("agent-search/CHANGELOG.md");
+    expect(files).toContain("configs/rag/qdrant-code.sha");
     expect(files.every((file) => !file.includes(".git/"))).toBe(true);
   });
 });

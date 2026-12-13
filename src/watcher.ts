@@ -15,17 +15,30 @@ export function readIgnorePatterns(root: string): string[] {
   return [".git/**", ...patterns];
 }
 
-export function trackedFiles(root: string): string[] {
-  const out = execFileSync("git", ["ls-files", "-s", "-z"], {
-    cwd: root, encoding: "utf8",
-  });
-  return out.split("\0").flatMap((entry) => {
+function indexedPaths(cwd: string): { files: string[]; links: string[] } {
+  const out = execFileSync("git", ["ls-files", "-s", "-z"], { cwd, encoding: "utf8" });
+  const files: string[] = [];
+  const links: string[] = [];
+  for (const entry of out.split("\0")) {
     const tab = entry.indexOf("\t");
-    if (tab < 0) return [];
+    if (tab < 0) continue;
     const mode = entry.slice(0, tab).trim().split(/\s+/)[0];
-    if (mode === "160000") return [];
-    return [entry.slice(tab + 1)];
-  });
+    const path = entry.slice(tab + 1);
+    if (mode === "160000") links.push(path);
+    else files.push(path);
+  }
+  return { files, links };
+}
+
+export function trackedFiles(root: string): string[] {
+  const { files, links } = indexedPaths(root);
+  for (const link of links) {
+    try {
+      const nested = indexedPaths(join(root, link));
+      for (const path of nested.files) files.push(`${link}/${path}`);
+    } catch { /* uninitialised or unreadable submodule: no watch targets */ }
+  }
+  return files;
 }
 
 export function startWatcher(cfg: Config, enqueue: (job: Job) => void): () => void {
