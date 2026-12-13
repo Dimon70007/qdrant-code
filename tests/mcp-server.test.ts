@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORWARDED_TOOLS, statusSync } from "../src/mcp-server.js";
+import { FORWARDED_TOOLS, indexStatusPayload, statusSync } from "../src/mcp-server.js";
 import { AsyncQueue } from "../src/queue.js";
 
 describe("MCP tool contract", () => {
@@ -20,5 +20,17 @@ describe("MCP tool contract", () => {
     expect(statusSync(queue, "code_abcd1234")).toEqual({
       pending: 0, last_error: null, collection: "code_abcd1234", stale: false,
     });
+  });
+
+  it("keeps a plain-text upstream status instead of throwing", () => {
+    const sync = { pending: 0, last_error: null, collection: "code_abcd1234", stale: false };
+    expect(indexStatusPayload("Codebase already indexed", sync)).toEqual({
+      status: "Codebase already indexed", sync,
+    });
+  });
+
+  it("still merges a JSON upstream status", () => {
+    const sync = { pending: 0, last_error: null, collection: "code_abcd1234", stale: false };
+    expect(indexStatusPayload('{"points": 7}', sync)).toEqual({ points: 7, sync });
   });
 });

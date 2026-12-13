@@ -19,6 +19,19 @@ export function statusSync(queue: AsyncQueue, collection: string) {
   };
 }
 
+export function indexStatusPayload(text: string, sync: ReturnType<typeof statusSync>) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = { status: text };
+  }
+  const base = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown>
+    : { status: text };
+  return { ...base, sync };
+}
+
 export function createServer(cfg: Config, bridge: UpstreamBridge, queue: AsyncQueue) {
   const server = new Server(
     { name: "qdrant-code", version: "1.0.0" },
@@ -33,15 +46,9 @@ export function createServer(cfg: Config, bridge: UpstreamBridge, queue: AsyncQu
     const result = await bridge.callTool(name, { ...args, path: cfg.repoRoot });
     if (name === "get_index_status") {
       const text = (result.content || []).map((c: any) => c.text || "").join("\n");
-      const parsed = JSON.parse(text);
+      const payload = indexStatusPayload(text, statusSync(queue, cfg.collection));
       return {
-        content: [{
-          type: "text",
-          text: JSON.stringify({
-            ...parsed,
-            sync: statusSync(queue, cfg.collection),
-          }, null, 2),
-        }],
+        content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
       };
     }
     if (name === "index_codebase" || name === "reindex_changes") {
