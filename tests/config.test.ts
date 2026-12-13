@@ -5,7 +5,7 @@ const root = process.cwd();
 
 const base = {
   QDRANT_URL: "http://127.0.0.1:6333",
-  EMBEDLLM_BASE_URL: "http://192.168.1.230:4010/v1",
+  EMBEDLLM_BASE_URL: "http://embedllm.invalid:4010/v1",
   EMBEDDING_MODEL: "qwen3-embedding:0.6b-fp16",
   EMBEDDING_DIMENSIONS: "1024",
   EMBED_KEY_ENV: "EMBEDLLM_MASTER_KEY",

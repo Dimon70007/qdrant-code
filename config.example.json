@@ -1,6 +1,6 @@
 {
   "QDRANT_URL": "http://127.0.0.1:6333",
-  "EMBEDDING_BASE_URL": "http://192.168.1.230:4010/v1",
+  "EMBEDDING_BASE_URL": "http://<embedllm-host>:4010/v1",
   "EMBEDDING_MODEL": "qwen3-embedding:0.6b-fp16",
   "EMBEDDING_DIMENSIONS": 1024,
   "RAG_DEBOUNCE_MS": 5000,

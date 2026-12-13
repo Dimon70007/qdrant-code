@@ -16,7 +16,7 @@ qdrant-code (этот репозиторий)
         ├── upstream-bridge ──stdio MCP──▶ @mhalder/qdrant-mcp-server@3.3.5
         │                                      │
         │                                      ▼
-        │                             embedllm .230:4010/v1
+        │                             embedllm (EMBEDDING_BASE_URL)
         │                             (embeddings, OPENAI_API_KEY из проект .env)
         ├── tracked-file watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
         ├── config ── явные обязательные поля, fail closed
@@ -43,7 +43,7 @@ qdrant-code (этот репозиторий)
 | Поле | Значение |
 |---|---|
 | `QDRANT_URL` | `http://127.0.0.1:6333` |
-| `EMBEDDING_BASE_URL` | `http://192.168.1.230:4010/v1` |
+| `EMBEDDING_BASE_URL` | задаётся явным `EMBED_URL` / конфигом; IP-адрес в репозитории не хранится |
 | `EMBEDDING_MODEL` | `qwen3-embedding:0.6b-fp16` |
 | `EMBEDDING_DIMENSIONS` | `1024` |
 | `RAG_DEBOUNCE_MS` | `5000` |
@@ -61,7 +61,7 @@ qdrant-code (этот репозиторий)
 - Node **≥22**. Системный Node 18 не годится: `node -p 'process.versions.node'` должен показать 22+.
 - `npm`, `jq`, `curl`, SSH-доступ к `git@github.com:Dimon70007/qdrant-code.git`.
 - Локальный Qdrant, слушающий `127.0.0.1:6333`. Общий ключ и `.249` для индексации не нужны, но эндпоинт должен отвечать — клиентские инсталлеры делают preflight до записи конфига.
-- `embedllm` на `192.168.1.230:4010` с ключом из проект `.env`.
+- Доступный OpenAI-совместимый embeddings endpoint: адрес задаётся явным `EMBED_URL` / `EMBEDDING_BASE_URL`, ключ — по имени из проект `.env`. IP в подмодуле не фиксируется.
 
 ## Установка и проверка
 
