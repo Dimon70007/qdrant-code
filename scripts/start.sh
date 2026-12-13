@@ -13,8 +13,10 @@ fi
 mkdir -p "$QDRANT_DATA_DIR"
 if sudo docker ps -a --format '{{.Names}}' | grep -qx 'qdrant-code'; then
   sudo docker start qdrant-code
+  sudo docker update --restart unless-stopped qdrant-code
 else
-  sudo docker run -d --name qdrant-code -p 127.0.0.1:6333:6333 \
+  sudo docker run -d --name qdrant-code --restart unless-stopped \
+    -p 127.0.0.1:6333:6333 \
     -v "$QDRANT_DATA_DIR:/qdrant/storage" "$QDRANT_IMAGE"
 fi
 bash "$HERE/scripts/verify.sh"
