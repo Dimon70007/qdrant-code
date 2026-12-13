@@ -5,6 +5,11 @@ STEP=clean
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 
+if is_dry_run; then
+  log "dry-run: would stop/remove container qdrant-code, move aside $INSTALL_DIR and $QDRANT_DATA_DIR into a timestamped backup, and remove both MCP entries"
+  exit 0
+fi
+
 [[ "${CONFIRM_CLEAN_QDRANT_CODE:-}" == "CLEAN-QDRANT-CODE" ]] \
   || die "refusing to clean: set CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE"
 
