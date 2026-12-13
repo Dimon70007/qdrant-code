@@ -18,8 +18,14 @@ jq -e '.mcpServers["qdrant-code"]' "$HOME/.cursor/mcp.json" >/dev/null \
   || die "Cursor MCP entry missing"
 jq -e '.mcp.servers["qdrant-code"]' "$HOME/.config/opencode/opencode.json" >/dev/null \
   || die "OpenCode MCP entry missing"
-qcode="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 6 \
-  --noproxy '*' "$(jq -r .QDRANT_URL "$CONFIG")/readyz" 2>/dev/null || echo 000)"
+ready_url="$(jq -r .QDRANT_URL "$CONFIG")/readyz"
+qcode=000
+for _ in $(seq 1 15); do
+  qcode="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 4 \
+    --noproxy '*' "$ready_url" 2>/dev/null || echo 000)"
+  if [[ "$qcode" == "200" ]]; then break; fi
+  sleep 1
+done
 [[ "$qcode" == "200" ]] || die "Qdrant /readyz unreachable (HTTP $qcode)"
 token="$(read_env_value "$(jq -r .EMBED_KEY_ENV "$CONFIG")" "$ENV_FILE")" \
   || die "embed token missing in $ENV_FILE"
