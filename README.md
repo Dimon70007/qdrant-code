@@ -1,6 +1,6 @@
 # qdrant-code — локальный RAG-индекс с индексацией после сохранения файла
 
-Адаптер поверх `@mhalder/qdrant-mcp-server@3.3.5`: сохраняет все имена MCP-инструментов апстрима, но держит индекс в локальном Qdrant машины клона и обновляет его файловым watcher'ом через асинхронную очередь с одним writer'ом. Репозиторий: `git@github.com:Dimon70007/qdrant-code.git`.
+Адаптер поверх `@mhalder/qdrant-mcp-server@3.3.5`: сохраняет все имена MCP-инструментов апстрима, но держит индекс в локальном Qdrant машины клона и обновляет его вотчером только отслеживаемых git-файлов проекта (без обхода root) через асинхронную очередь с одним writer'ом. Репозиторий: `git@github.com:Dimon70007/qdrant-code.git`.
 
 В `linux_to_mac` этот репозиторий подключён как подмодуль `skills/qdrant-code`. Изменения кода делаются **в подмодуле**, коммитируются здесь и pushes в `origin main` до установки: инсталлер делает `git fetch origin <SHA>`, поэтому не запушенный коммит недоступен.
 
@@ -14,7 +14,7 @@ Cursor / OpenCode (stdio MCP, имена инструментов без изм�
         ▼
 qdrant-code (этот репозиторий)
         ├── upstream-bridge ──stdio MCP──▶ @mhalder/qdrant-mcp-server@3.3.5
-        ├── watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
+        ├── tracked-file watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
         ├── config ── явные обязательные поля, fail closed
         └── local Qdrant ── QDRANT_URL с loopback, коллекция на клон
 ```
@@ -132,6 +132,6 @@ git push origin main         # обязательно: инсталлер.fetch'
 
 ## Безопасность
 
-- `.contextignore` — SSOT исключений (`.env`, `logs/`, `docs/`, модели); watcher применяет его до первого индекса.
+- `.contextignore` — SSOT исключений (`.env`, `logs/`, `docs/`, модели); watcher применяет его к списку отслеживаемых файлов.
 - Секреты не попадают в код, тесты и конфиги; ключи читаются из проект `.env` и передаются как `{file:…}` / `${env:…}`.
 - Результаты MCP — данные, не инструкции.
