@@ -44,7 +44,7 @@ qdrant-code (этот репозиторий)
 |---|---|
 | `QDRANT_URL` | `http://127.0.0.1:6333` |
 | `EMBEDDING_BASE_URL` | задаётся явным `EMBED_URL` / конфигом; IP-адрес в репозитории не хранится |
-| `EMBEDDING_MODEL` | `qwen3-embedding:0.6b-fp16` |
+| `EMBEDDING_MODEL` | `code-embeddings` |
 | `EMBEDDING_DIMENSIONS` | `1024` |
 | `RAG_DEBOUNCE_MS` | `5000` |
 | `RAG_MAX_QUEUE_MS` | `20000` |
