@@ -10,7 +10,7 @@ export type InstanceInfo = {
   startedAt: string;
 };
 
-export type LockDecision = "claim" | "duplicate" | "takeover";
+export type LockDecision = "claim" | "takeover";
 
 export function instanceLockPath(repoRoot: string): string {
   return join(repoRoot, "logs", "qdrant-code", "instance.lock");
@@ -30,8 +30,8 @@ export function decideLock(
   matches: boolean,
 ): LockDecision {
   if (!existing || existing.pid === ours.pid) return "claim";
-  if (!live || !matches) return "claim";
-  return existing.fingerprint === ours.fingerprint ? "duplicate" : "takeover";
+  if (!live || !matches || existing.fingerprint === ours.fingerprint) return "claim";
+  return "takeover";
 }
 
 function pidAlive(pid: number): boolean {
@@ -118,14 +118,12 @@ export async function acquireInstance(params: {
   const existing = readLock(path);
   const live = existing ? pidAlive(existing.pid) : false;
   const matches = existing && live ? instanceProcessMatches(existing) : false;
-  const decision = decideLock(existing, ours, live, matches);
-  if (decision === "duplicate") {
-    throw new Error(
-      `qdrant-code instance already running (pid ${existing!.pid}) with the same configuration; refusing duplicate`,
-    );
+  const sameConfig = !!existing && live && matches && existing.fingerprint === ours.fingerprint;
+  const targets = new Set<number>();
+  if (!sameConfig) {
+    for (const pid of await discoverInstancePids()) targets.add(pid);
+    if (existing && live && matches) targets.add(existing.pid);
   }
-  const targets = new Set(await discoverInstancePids());
-  if (existing && pidAlive(existing.pid) && matches) targets.add(existing.pid);
   targets.delete(process.pid);
   for (const pid of targets) {
     if (!pidAlive(pid)) continue;

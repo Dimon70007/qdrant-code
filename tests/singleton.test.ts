@@ -24,8 +24,8 @@ describe("single-instance decision", () => {
     expect(decideLock(existing(), ours, true, false)).toBe("claim");
   });
 
-  it("refuses a live duplicate with the same config fingerprint", () => {
-    expect(decideLock(existing({ fingerprint: "new-fp" }), ours, true, true)).toBe("duplicate");
+  it("allows a live instance with the same config fingerprint", () => {
+    expect(decideLock(existing({ fingerprint: "new-fp" }), ours, true, true)).toBe("claim");
   });
 
   it("takes over a live instance running a different config", () => {
