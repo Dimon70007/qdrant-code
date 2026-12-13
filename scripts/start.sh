@@ -19,6 +19,15 @@ else
     -p 127.0.0.1:6333:6333 \
     -v "$QDRANT_DATA_DIR:/qdrant/storage" "$QDRANT_IMAGE"
 fi
-bash "$HERE/scripts/verify.sh"
-bash "$HERE/scripts/initial-index.sh"
-log "qdrant-code started and indexed (node=$node_bin)"
+log_file="$REPO_ROOT/logs/qdrant-code/start.log"
+mkdir -p "$(dirname "$log_file")"
+: > "$log_file"
+run_logged() {
+  if ! "$@" >> "$log_file" 2>&1; then
+    tail -n 40 "$log_file" >&2
+    return 1
+  fi
+}
+run_logged bash "$HERE/scripts/verify.sh"
+run_logged bash "$HERE/scripts/initial-index.sh"
+log "qdrant-code started and indexed (node=$node_bin)" >> "$log_file"
