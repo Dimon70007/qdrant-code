@@ -2,8 +2,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Config } from "./config.js";
 
-export function upstreamEntry(repoRoot: string): string {
-  const require = createRequire(join(repoRoot, "package.json"));
+export function upstreamEntry(_repoRoot: string): string {
+  const require = createRequire(import.meta.url);
   const manifest = require.resolve("@mhalder/qdrant-mcp-server/package.json");
   return join(dirname(manifest), "build", "index.js");
 }
