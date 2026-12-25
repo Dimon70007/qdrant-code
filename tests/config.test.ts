@@ -28,11 +28,11 @@ describe("loadConfig", () => {
     expect(() => loadConfig(rest, root)).toThrow("EMBEDDING_MODEL");
   });
 
-  it("does not derive a collection from the absolute path alone", () => {
-    expect(collectionName("ssh://git@host/o/r.git", "abcd1234"))
-      .toBe(collectionName("ssh://git@host/o/r.git", "abcd1234"));
-    expect(collectionName("ssh://git@host/o/r.git", "abcd1234"))
-      .not.toBe(collectionName("ssh://git@host/o/r.git", "wxyz5678"));
+  it("names the collection from the normalized origin, not the clone path", () => {
+    expect(collectionName("ssh://git@host/o/r.git")).toBe(collectionName("ssh://git@host/o/r"));
+    expect(collectionName("https://github.com/org/repo.git")).toBe(collectionName("https://github.com/org/repo"));
+    expect(collectionName("git@github.com:org/repo.git")).toBe(collectionName("https://github.com/org/repo"));
+    expect(collectionName("ssh://git@host/o/r.git")).not.toBe(collectionName("ssh://git@host/o/other.git"));
   });
 
   it("rejects maxQueueMs <= debounceMs", () => {

@@ -51,7 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
   return {
     repoRoot,
     qdrantUrl: required(env, "QDRANT_URL"),
-    collection: collectionName(origin, cloneId),
+    collection: collectionName(origin),
     embedUrl: required(env, "EMBEDLLM_BASE_URL"),
     embedModel: required(env, "EMBEDDING_MODEL"),
     embedDimensions: integer(env, "EMBEDDING_DIMENSIONS"),

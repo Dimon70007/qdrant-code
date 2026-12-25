@@ -17,12 +17,43 @@ qkey_env="$(jq -r '.QDRANT_KEY_ENV // empty' "$CONFIG")"
 qkey="$(read_env_value "$qkey_env" "$ENV_FILE")" || die "missing $qkey_env in $ENV_FILE"
 origin="$(git -C "$REPO_ROOT" remote get-url origin)"
 [[ -n "$origin" ]] || die "empty git origin"
-clone_id="$(printf '%s' "$REPO_ROOT" | md5sum | cut -c1-8)"
-collection="code_$(printf '%s' "${origin}#${clone_id}" | md5sum | cut -c1-8)"
-code="$(curl -sS -o /dev/null -w '%{http_code}' --noproxy '*' -X DELETE \
-  -H "api-key: ${qkey}" \
-  --connect-timeout 3 --max-time 10 "${qurl%/}/collections/$collection" 2>/dev/null || echo 000)"
+
+# Same contract as upstream normalizeRemoteUrl: strip git@ / http(s) host, then trailing .git.
+normalized="$origin"
+if [[ "$normalized" =~ ^git@[^:]+:(.*)$ ]]; then
+  normalized="${BASH_REMATCH[1]}"
+elif [[ "$normalized" =~ ^https?://[^/]+/(.*)$ ]]; then
+  normalized="${BASH_REMATCH[1]}"
+fi
+normalized="${normalized%.git}"
+[[ -n "$normalized" ]] || die "empty normalized origin"
+
+hash="$(printf '%s' "$normalized" | md5sum | cut -c1-8)"
+collection="code_${hash}"
+git_collection="git_${hash}"
+base="${qurl%/}"
+
+qdrant_http() {
+  local method="$1" name="$2"
+  curl -sS -o /dev/null -w '%{http_code}' --noproxy '*' -X "$method" \
+    -H "api-key: ${qkey}" \
+    --connect-timeout 3 --max-time 10 "${base}/collections/${name}" 2>/dev/null || echo 000
+}
+
+code="$(qdrant_http GET "$collection")"
+[[ "$code" == "200" ]] || die "collection $collection missing (HTTP $code)"
+code="$(qdrant_http DELETE "$collection")"
+[[ "$code" == "200" ]] || die "index clear failed (HTTP $code)"
+
+git_code="$(qdrant_http GET "$git_collection")"
+if [[ "$git_code" == "200" ]]; then
+  git_code="$(qdrant_http DELETE "$git_collection")"
+  [[ "$git_code" == "200" ]] || die "git collection clear failed (HTTP $git_code)"
+elif [[ "$git_code" != "404" ]]; then
+  die "git collection probe failed (HTTP $git_code)"
+fi
 unset qkey
-[[ "$code" == "200" || "$code" == "404" ]] \
-  || die "index clear failed (HTTP $code)"
+
+snapshot_dir="${HOME}/.qdrant-mcp/snapshots"
+rm -f -- "${snapshot_dir}/${collection}.json" "${snapshot_dir}/${git_collection}.json"
 log "qdrant-code index cleared (collection $collection)"

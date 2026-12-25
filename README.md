@@ -20,7 +20,7 @@ qdrant-code (этот репозиторий)
         │                             (embeddings, OPENAI_API_KEY из проект .env)
         ├── tracked-file watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
         ├── config ── явные обязательные поля, fail closed
-        └── local Qdrant ── QDRANT_URL с loopback, коллекция на клон
+        └── local Qdrant ── QDRANT_URL с loopback, коллекция на нормализованный origin
 ```
 
 `qdrant-code` не вычисляет embeddings сам: upstream `@mhalder/qdrant-mcp-server` получает OpenAI-совместимый endpoint из `EMBEDDING_BASE_URL` (подаётся адаптером как `EMBEDLLM_BASE_URL`) и ключ из `EMBED_KEY_ENV` через `OPENAI_API_KEY`. Preflight `make preparellm` проверяет `GET {EMBED_URL}/models`, а `make start` повторяет проверку `/models` перед первым индексом.
@@ -78,7 +78,7 @@ make stop
 make stop-instance   # останавливает прежний MCP-инстанс по pid-локу перед переустановкой
 make restart
 CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE make clean   # реально удаляет и проверяет результат
-CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию индекса Qdrant
+CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию origin, git_ sibling и снимок
 
 make start RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
 ```
@@ -98,7 +98,7 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
 | `stop-instance` | Ищет живые серверы qdrant-code по cmdline (`/proc` на Linux, `ps` на macOS), дополнительно читает `logs/qdrant-code/instance.lock`; найденные процессы получают `SIGTERM` (ожидание до 3 с, без принудительного kill), lock удаляется. Работает и без lock'а — для инстансов, запущенных до появления guard'а. Корневой `qdrant-code-setup` вызывает его до `preparellm` |
 | `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает каталоги в backup и убирает MCP-записи, затем проверяет результат (`clean: verified`) |
-| `clear-index` | Удаляет только вычисленную коллекцию Qdrant через `DELETE /collections/<name>`; без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo и без работы с файлами |
+| `clear-index` | Считает имя как апстрим: `code_<md5(normalized origin)[:8]>`. Перед DELETE проверяет GET; отсутствие коллекции — ошибка. Удаляет эту коллекцию, соседнюю `git_<hash>` если она есть, и снимок `~/.qdrant-mcp/snapshots/`. Без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo |
 
 Подмодуль не ссылается на файлы вне своего дерева: `sudo` живёт только в `scripts/install-docker.sh`, который отказывается работать без root. Остальные шаги идут от пользователя, чтобы nvm, SSH и `$HOME` оставались пользовательскими.
 
