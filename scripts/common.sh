@@ -15,6 +15,20 @@ read_env_value() {
   printf '%s' "$value"
 }
 
+run_verify_and_index() {
+  local log_file="$REPO_ROOT/logs/qdrant-code/start.log"
+  mkdir -p "$(dirname "$log_file")"
+  : > "$log_file"
+  if ! bash "$HERE/scripts/verify.sh" >> "$log_file" 2>&1; then
+    tail -n 40 "$log_file" >&2
+    return 1
+  fi
+  if ! bash "$HERE/scripts/initial-index.sh" 2>> "$log_file"; then
+    tail -n 40 "$log_file" >&2
+    return 1
+  fi
+}
+
 detect_node() {
   local candidate major
   if [[ -n "${NODE_BIN:-}" && -x "$NODE_BIN" ]]; then printf '%s' "$NODE_BIN"; return; fi

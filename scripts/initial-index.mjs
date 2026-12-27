@@ -54,11 +54,38 @@ const child = new StdioClientTransport({
 const client = new Client({ name: "qdrant-code-initial-index", version: "1.0.0" });
 await client.connect(child);
 const status = await client.callTool({ name: "get_index_status", arguments: { path: repoRoot } });
+const startedAt = Date.now();
+const formatDuration = (ms) => {
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(totalSec / 60);
+  const seconds = totalSec % 60;
+  return minutes > 0 ? `${minutes}m${String(seconds).padStart(2, "0")}s` : `${seconds}s`;
+};
+const renderProgress = (progress) => {
+  const raw = Number(progress.progress);
+  const total = Number(progress.total);
+  const pct = Number.isFinite(raw) && Number.isFinite(total) && total > 0
+    ? (raw / total) * 100
+    : raw;
+  const clamped = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0;
+  const elapsedMs = Date.now() - startedAt;
+  const remaining = clamped > 0
+    ? formatDuration(elapsedMs * (100 - clamped) / clamped)
+    : "?";
+  const width = 20;
+  const filled = Math.round((clamped / 100) * width);
+  const bar = `${"#".repeat(filled)}${"-".repeat(width - filled)}`;
+  const message = progress.message ? ` ${progress.message}` : "";
+  process.stdout.write(
+    `\r[${bar}] ${clamped.toFixed(0)}% elapsed ${formatDuration(elapsedMs)} remaining ${remaining}${message}`,
+  );
+};
 await client.callTool(
   { name: "index_codebase", arguments: { path: repoRoot } },
   undefined,
-  { timeout: 30 * 60 * 1000, resetTimeoutOnProgress: true },
+  { timeout: 30 * 60 * 1000, resetTimeoutOnProgress: true, onprogress: renderProgress },
 );
-console.log(`initial-index: get_index_status ok, index_codebase requested (${pin})`);
+process.stdout.write("\n");
+console.error(`initial-index: get_index_status ok, index_codebase requested (${pin})`);
 await client.close();
 void status;

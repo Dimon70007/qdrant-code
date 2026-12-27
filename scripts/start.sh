@@ -5,29 +5,24 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 [[ -f "$CONFIG" ]] || die "missing CONFIG $CONFIG"
 [[ -f "$PIN" ]] || die "missing PIN $PIN"
+[[ -n "${QDRANT_VOLUME:-}" ]] || die "missing required QDRANT_VOLUME (refusing silent volume substitution)"
 node_bin="$(detect_node)"
 if is_dry_run; then
   log "dry-run: would start qdrant-code container, verify endpoints and build the first index"
   exit 0
 fi
-mkdir -p "$QDRANT_DATA_DIR"
 if sudo docker ps -a --format '{{.Names}}' | grep -qx 'qdrant-code'; then
+  mount_ok=0
+  while read -r mtype mname mdest; do
+    [[ "$mtype" == "volume" && "$mname" == "$QDRANT_VOLUME" && "$mdest" == "/qdrant/storage" ]] && mount_ok=1
+  done < <(sudo docker inspect -f '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{println}}{{end}}' qdrant-code)
+  [[ "$mount_ok" -eq 1 ]] || die "container qdrant-code is not mounted on named volume $QDRANT_VOLUME at /qdrant/storage; remove the old container and re-run make start"
   sudo docker start qdrant-code
   sudo docker update --restart unless-stopped qdrant-code
 else
   sudo docker run -d --name qdrant-code --restart unless-stopped \
     -p 127.0.0.1:6333:6333 \
-    -v "$QDRANT_DATA_DIR:/qdrant/storage" "$QDRANT_IMAGE"
+    -v "$QDRANT_VOLUME:/qdrant/storage" "$QDRANT_IMAGE"
 fi
-log_file="$REPO_ROOT/logs/qdrant-code/start.log"
-mkdir -p "$(dirname "$log_file")"
-: > "$log_file"
-run_logged() {
-  if ! "$@" >> "$log_file" 2>&1; then
-    tail -n 40 "$log_file" >&2
-    return 1
-  fi
-}
-run_logged bash "$HERE/scripts/verify.sh"
-run_logged bash "$HERE/scripts/initial-index.sh"
-log "qdrant-code started and indexed (node=$node_bin)" >> "$log_file"
+run_verify_and_index
+log "qdrant-code started and indexed (node=$node_bin)" >> "$REPO_ROOT/logs/qdrant-code/start.log"

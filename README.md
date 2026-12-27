@@ -77,13 +77,14 @@ make start      # запуск окружения: docker run/start → /readyz 
 make stop
 make stop-instance   # останавливает прежний MCP-инстанс по pid-локу перед переустановкой
 make restart
+make reindex    # повторная индексация: verify + index_codebase; коллекцию не удаляет
 CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE make clean   # реально удаляет и проверяет результат
 CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию origin, git_ sibling и снимок
 
 make start RAG_ARGS='--dry-run'   # ничего не пишет, контейнер не поднимает
 ```
 
-`verify`, `initial-index` и `setup` больше **не являются Make-целями**: проверки вошли в `install`/`start`, первый индекс выполняется из `start`, а последовательность задана порядком вызовов. Скрипты `verify.sh` и `initial-index.sh|mjs` остаются внутренними.
+`verify`, `initial-index` и `setup` больше **не являются Make-целями**: проверки вошли в `install`/`start`, первый индекс выполняется из `start`, повторный — из `reindex`. Скрипты `verify.sh` и `initial-index.sh|mjs` остаются внутренними. Во время `index_codebase` в терминале видна полоса прогресса (процент, elapsed, remaining) из MCP `onprogress`; полный лог адаптера/MCP пишется в `logs/qdrant-code/start.log`. При ошибке печатается хвост этого файла. `reindex` не заменяет `clear-index`.
 
 Адаптер регистрирует свой pid в `logs/qdrant-code/instance.lock` с отпечатком `EMBEDDING_MODEL`/`FORK_SHA`/entry. При старте живой инстанс с другим отпечатком заменяется через `SIGTERM`; инстансы с тем же отпечатком сосуществуют — Cursor, OpenCode и временный сервер `initial-index` запускают свои stdio-процессы с текущим конфигом; мёртвый или переиспользованный pid-лок перезахватывается. Это убирает ситуацию, когда прежний watcher после перегенерации конфига продолжал звонить в embedllm со старой моделью.
 
@@ -94,20 +95,21 @@ make start RAG_ARGS='--dry-run'   # ничего не пишет, контейн
 | `preparellm` | Проверяет явные параметры, читает токен по имени из `.env`, делает `GET {EMBED_URL}/models`, атомарно пишет конфиг через `jq` |
 | `prepare` | Устанавливает зависимости: Node ≥22 (`command -v node` → nvm), `jq`, `curl`, `npm`, SSH, Docker через `sudo scripts/install-docker.sh` (root-guard), `systemctl enable --now docker`, `docker pull` образа Qdrant; найденный Node сохраняется в локальный `git config rag-index.node`. Контейнер не создаётся |
 | `install` | Читает `PIN` (ровно 40 hex), clone/fetch/checkout адаптера, `npm ci`, регистрирует MCP в Cursor и OpenCode, проверяет pin/HEAD/entry/клиентские конфиги |
-| `start` | `docker run` при первом запуске, иначе `docker start`; затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том `~/.local/share/qdrant-code/data`, порт `127.0.0.1:6333` |
+| `start` | `docker run` при первом запуске, иначе `docker start`, если контейнер уже на named volume `qdrant-code-storage`; иначе ошибка (старый bind не стартует). Затем smoke `/readyz`, `/models` и первый индекс через MCP SDK. Том — named Docker volume `qdrant-code-storage` на `/qdrant/storage`, не `~/.local/share/qdrant-code/data`. Образ `qdrant/qdrant:v1.12.3`, порт `127.0.0.1:6333` |
 | `stop` / `restart` | `docker stop` / `docker restart` контейнера `qdrant-code`, том сохраняется |
+| `reindex` | Повторно проверяет `/readyz` и `/models`, затем вызывает `index_codebase` с полосой прогресса в терминале. Коллекцию не удаляет; для wipe нужен подтверждённый `clear-index` |
 | `stop-instance` | Ищет живые серверы qdrant-code по cmdline (`/proc` на Linux, `ps` на macOS), дополнительно читает `logs/qdrant-code/instance.lock`; найденные процессы получают `SIGTERM` (ожидание до 3 с, без принудительного kill), lock удаляется. Работает и без lock'а — для инстансов, запущенных до появления guard'а. Корневой `qdrant-code-setup` вызывает его до `preparellm` |
-| `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает каталоги в backup и убирает MCP-записи, затем проверяет результат (`clean: verified`) |
+| `clean` | С подтверждением `CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE` удаляет контейнер, откладывает `INSTALL_DIR` в backup, снимает named volume `qdrant-code-storage` и убирает MCP-записи, затем проверяет результат (`clean: verified`). Host-каталог `~/.local/share/qdrant-code/data` не двигает и не удаляет |
 | `clear-index` | Считает имя как апстрим: `code_<md5(normalized origin)[:8]>`. Перед DELETE проверяет GET; отсутствие коллекции — ошибка. Удаляет эту коллекцию, соседнюю `git_<hash>` если она есть, и снимок `~/.qdrant-mcp/snapshots/`. Без подтверждения `CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX` отказывается; без sudo |
 
 Подмодуль не ссылается на файлы вне своего дерева: `sudo` живёт только в `scripts/install-docker.sh`, который отказывается работать без root. Остальные шаги идут от пользователя, чтобы nvm, SSH и `$HOME` оставались пользовательскими.
 
-Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути; корневыеDelegates — `make qdrant-code-setup|start|stop|restart|clean|clear-index`:
+Старые вербы родителя `make rag-code-install|verify|uninstall` остаются для legacy-пути; корневыеDelegates — `make qdrant-code-setup|start|stop|restart|clean|clear-index|reindex`:
 
 ```bash
 # из корня linux_to_mac
 make qdrant-code-setup
-make qdrant-code-start|stop|restart|clean
+make qdrant-code-start|stop|restart|clean|reindex
 ```
 
 Из корня доступен и legacy-путь TASK-125 (для старых конфигураций):

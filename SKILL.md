@@ -22,9 +22,10 @@ make preparellm EMBED_URL=<openai-compatible-url> EMBED_KEY_ENV=<env-var-name> \
 make prepare                 # installs every dependency, including Docker (sudo-guarded script)
 make install                 # installs and configures qdrant-code itself
 make start                   # starts Qdrant, checks endpoints, builds the first index
-# day-2: make stop | make restart | make clean
+# day-2: make stop | make restart | make reindex | make clean
 # Compromised index: CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index
-# Root shortcut: make qdrant-code-setup | make qdrant-code-clear-index
+# then: make reindex
+# Root shortcut: make qdrant-code-setup | make qdrant-code-reindex | make qdrant-code-clear-index
 ```
 
 - `EMBED_KEY_ENV` and `QDRANT_KEY_ENV` are **names** of variables in the consuming

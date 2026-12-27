@@ -25,12 +25,12 @@ preparellm:
 
 FORK_URL ?= git@github.com:Dimon70007/qdrant-code.git
 INSTALL_DIR ?= $(HOME)/.local/share/l2m-rag-mcp/qdrant-code
-QDRANT_DATA_DIR ?= $(HOME)/.local/share/qdrant-code/data
+QDRANT_VOLUME ?= qdrant-code-storage
 QDRANT_IMAGE ?= qdrant/qdrant:v1.12.3
 NODE_BIN ?=
-export FORK_URL INSTALL_DIR QDRANT_DATA_DIR QDRANT_IMAGE NODE_BIN REPO_ROOT
+export FORK_URL INSTALL_DIR QDRANT_VOLUME QDRANT_IMAGE NODE_BIN REPO_ROOT
 
-.PHONY: prepare install start stop stop-instance restart clean clear-index
+.PHONY: prepare install start stop stop-instance restart clean clear-index reindex
 prepare:
 	@bash "$(HERE)/scripts/prepare.sh"
 install:
@@ -47,3 +47,5 @@ clean:
 	@bash "$(HERE)/scripts/clean.sh"
 clear-index:
 	@bash "$(HERE)/scripts/clear-index.sh"
+reindex:
+	@bash "$(HERE)/scripts/reindex.sh"
