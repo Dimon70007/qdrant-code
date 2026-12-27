@@ -6,6 +6,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 
 [[ -n "${REPO_ROOT:-}" ]] || die "missing REPO_ROOT"
+[[ -n "${ENV_FILE:-}" ]] || die "missing ENV_FILE"
+[[ -f "$ENV_FILE" ]] || die "missing ENV_FILE $ENV_FILE"
 node_bin="$(detect_node)"
 entry="$INSTALL_DIR/build/index.js"
 pin="$(tr -d '[:space:]' < "$PIN")"
@@ -14,6 +16,7 @@ embed_key_env="$(jq -r '.EMBED_KEY_ENV // empty' "$CONFIG")"
 qdrant_key_env="$(jq -r '.QDRANT_KEY_ENV // empty' "$CONFIG")"
 [[ -n "$qdrant_key_env" ]] || die "QDRANT_KEY_ENV missing in $CONFIG"
 token="$(read_env_value "$embed_key_env" "$ENV_FILE")" || die "missing $embed_key_env in $ENV_FILE"
+qkey="$(read_env_value "$qdrant_key_env" "$ENV_FILE")" || die "missing $qdrant_key_env in $ENV_FILE"
 
 env_json="$(jq -n \
   --arg node "$node_bin" --arg entry "$entry" --arg fork "$pin" \
@@ -34,28 +37,32 @@ env_json="$(jq -n \
   }')"
 
 cursor="$HOME/.cursor/mcp.json"
+cursor_env="$HOME/.cursor/qdrant-code.env"
 mkdir -p "$HOME/.cursor"
+( umask 077
+  {
+    printf '%s=%s\n' "$embed_key_env" "$token"
+    printf '%s=%s\n' "$qdrant_key_env" "$qkey"
+  } > "$cursor_env"
+)
+chmod 600 "$cursor_env"
 cursor_base='{}'
 [[ -f "$cursor" ]] && cursor_base="$(cat "$cursor")"
 printf '%s' "$cursor_base" | jq -e 'type == "object"' >/dev/null || die "$cursor is not a JSON object"
 cursor_tmp="$(mktemp "${cursor}.XXXXXX")"
 printf '%s' "$cursor_base" | jq --arg node "$node_bin" --arg entry "$entry" \
-  --arg envfile "$ENV_FILE" --argjson env "$env_json" --arg keyenv "$embed_key_env" \
-  --arg qkeyenv "$qdrant_key_env" --arg repo "$REPO_ROOT" '
+  --arg envfile "$cursor_env" --argjson env "$env_json" --arg repo "$REPO_ROOT" '
   .mcpServers["qdrant-code"] = {
     type: "stdio", command: $node, args: [$entry], envFile: $envfile, cwd: $repo,
-    env: ($env + {
-      ($keyenv): ("${env:" + $keyenv + "}"),
-      ($qkeyenv): ("${env:" + $qkeyenv + "}")
-    })
+    env: $env
   }' > "$cursor_tmp"
 ( umask 077; mv "$cursor_tmp" "$cursor" )
 
 secrets="$HOME/.config/opencode/secrets"
 mkdir -p "$secrets" && chmod 700 "$secrets"
 ( umask 077; printf '%s' "$token" > "$secrets/embedllm-master-key" )
-qkey="$(read_env_value "$qdrant_key_env" "$ENV_FILE" || true)"
-[[ -n "$qkey" ]] && ( umask 077; printf '%s' "$qkey" > "$secrets/qdrant-api-key" )
+( umask 077; printf '%s' "$qkey" > "$secrets/qdrant-api-key" )
+chmod 600 "$secrets/embedllm-master-key" "$secrets/qdrant-api-key"
 unset token qkey
 
 opencode="$HOME/.config/opencode/opencode.json"

@@ -7,7 +7,7 @@ source "$HERE/scripts/common.sh"
 [[ -n "${QDRANT_VOLUME:-}" ]] || die "missing required QDRANT_VOLUME (refusing silent volume substitution)"
 
 if is_dry_run; then
-  log "dry-run: would stop/remove container qdrant-code, move aside $INSTALL_DIR into a timestamped backup, remove named volume $QDRANT_VOLUME, and remove both MCP entries"
+  log "dry-run: would stop/remove container qdrant-code, move aside $INSTALL_DIR into a timestamped backup, remove named volume $QDRANT_VOLUME, remove both MCP entries, and remove $HOME/.cursor/qdrant-code.env"
   exit 0
 fi
 
@@ -46,6 +46,7 @@ for cfg in "${configs[@]}"; do
   jq 'del(.mcpServers["qdrant-code"]) | del(.mcp.servers["qdrant-code"])' "$cfg" > "$tmp"
   ( umask 077; mv "$tmp" "$cfg" )
 done
+rm -f "$HOME/.cursor/qdrant-code.env"
 
 if "${DOCKER[@]}" ps -a --format '{{.Names}}' | grep -qx 'qdrant-code'; then
   die "container still present after clean"
@@ -59,5 +60,6 @@ for cfg in "${configs[@]}"; do
   jq -e '.mcpServers["qdrant-code"] == null and .mcp.servers["qdrant-code"] == null' "$cfg" >/dev/null \
     || die "MCP entry still present after clean: $cfg"
 done
+[[ ! -e "$HOME/.cursor/qdrant-code.env" ]] || die "cursor secret file still present after clean"
 
 log "clean: verified (backup $backup)"

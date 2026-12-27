@@ -17,7 +17,7 @@ qdrant-code (этот репозиторий)
         │                                      │
         │                                      ▼
         │                             embedllm (EMBEDDING_BASE_URL)
-        │                             (embeddings, OPENAI_API_KEY из проект .env)
+        │                             (embeddings, OPENAI_API_KEY из MCP envFile рядом с mcp.json)
         ├── tracked-file watcher ──debounce──▶ AsyncQueue (1 writer) ──▶ reindex_changes
         ├── config ── явные обязательные поля, fail closed
         └── local Qdrant ── QDRANT_URL с loopback, коллекция на нормализованный origin
@@ -36,7 +36,7 @@ qdrant-code (этот репозиторий)
 | `configs/rag/qdrant-code.json` | `QDRANT_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RAG_DEBOUNCE_MS`, `RAG_MAX_QUEUE_MS`, `EMBED_KEY_ENV`, `QDRANT_KEY_ENV`, необязательные `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` |
 | `configs/rag/qdrant-code.sha` | коммит адаптера (40 hex), который должен быть установлен |
 
-`FORK_SHA` — **не** `.env`-ключ и не параметр конфига: это pin ревизии. ИИ-агент обновляет `.sha` и pin в `docs/ai-agent-tooling.md` при каждом новом коммите адаптера. Секреты (`EMBEDLLM_MASTER_KEY`, `QDRANT_API_KEY`) остаются только в проектном `.env` и не логируются.
+`FORK_SHA` — **не** `.env`-ключ и не параметр конфига: это pin ревизии. ИИ-агент обновляет `.sha` и pin в `docs/ai-agent-tooling.md` при каждом новом коммите адаптера. Секреты (`EMBEDLLM_MASTER_KEY`, `QDRANT_API_KEY`) задаются в consuming `.env` на установке; runtime MCP читает копии из файлов рядом с клиентским конфигом. Значения не логируются.
 
 Значения по умолчанию для конфигурации:
 
@@ -52,7 +52,7 @@ qdrant-code (этот репозиторий)
 | `QDRANT_KEY_ENV` | `QDRANT_API_KEY` — **имя** переменной в `.env`, не токен |
 | `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` | `Authorization` / `Bearer` — явные переопределения для нестандартного OpenAI-совместимого сервера; протокольный дефолт при отсутствии |
 
-Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером), `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`) и обязательный `REPO_ROOT` (абсолютный путь клона). `loadConfig` читает git origin из `REPO_ROOT`, не из `process.cwd()`: Cursor при stdio-spawn не выставляет cwd репозитория. Пустой `REPO_ROOT` — именованная ошибка, подмены через cwd нет. Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`. `install` пишет `REPO_ROOT` в MCP-конфиги Cursor и OpenCode; OpenCode дополнительно получает `cwd`.
+Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером), `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`) и обязательный `REPO_ROOT` (абсолютный путь клона). `loadConfig` читает git origin из `REPO_ROOT`, не из `process.cwd()`: Cursor при stdio-spawn не выставляет cwd репозитория. Пустой `REPO_ROOT` — именованная ошибка, подмены через cwd нет. Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`. `install` пишет `REPO_ROOT` и `cwd` в MCP-конфиги Cursor и OpenCode. Cursor получает `envFile` на `~/.cursor/qdrant-code.env`; OpenCode — `{file:…}` на `~/.config/opencode/secrets`.
 
 `config.example.json` и `qdrant-code.sha.example` в подмодуле — шаблоны для нового consuming-проекта; адаптер их не читает. Явные интерфейсы: `CONFIG=`, `PIN=`, `ENV_FILE=`. Без них пути выводятся структурно от подмодуля: `../../configs/rag/qdrant-code.json`, `../../configs/rag/qdrant-code.sha`, `../../.env`; отсутствие файла — fail closed, подмены нет.
 
@@ -61,7 +61,7 @@ qdrant-code (этот репозиторий)
 - Node **≥22**. Системный Node 18 не годится: `node -p 'process.versions.node'` должен показать 22+.
 - `npm`, `jq`, `curl`, SSH-доступ к `git@github.com:Dimon70007/qdrant-code.git`.
 - Локальный Qdrant, слушающий `127.0.0.1:6333`. Общий ключ и `.249` для индексации не нужны, но эндпоинт должен отвечать — клиентские инсталлеры делают preflight до записи конфига.
-- Доступный OpenAI-совместимый embeddings endpoint: адрес задаётся явным `EMBED_URL` / `EMBEDDING_BASE_URL`, ключ — по имени из проект `.env`. IP в подмодуле не фиксируется.
+- Доступный OpenAI-совместимый embeddings endpoint: адрес задаётся явным `EMBED_URL` / `EMBEDDING_BASE_URL`, ключ — по имени из consuming `.env` на установке. IP в подмодуле не фиксируется.
 
 ## Установка и проверка
 
@@ -149,5 +149,5 @@ git push origin main         # обязательно: инсталлер.fetch'
 ## Безопасность
 
 - `.contextignore` — SSOT исключений (`.env`, `logs/`, `docs/`, модели); watcher применяет его к списку отслеживаемых файлов. Список строится из `git ls-files -s -z` корня и каждого инициализированного gitlink-подмодуля; изменения в подмодулях также вызывают инкрементальную переиндексацию.
-- Секреты не попадают в код, тесты и конфиги; ключи читаются из проект `.env` и передаются как `{file:…}` / `${env:…}`.
+- Секреты не попадают в код, тесты и конфиги. `install` читает ключи из `ENV_FILE` (по умолчанию consuming `.env`) и копирует их в файлы рядом с клиентским конфигом: Cursor `~/.cursor/qdrant-code.env` через `envFile`, OpenCode `~/.config/opencode/secrets/` через `{file:…}`. В `mcp.json` ключей нет, `${env:…}` для секретов qdrant-code не используется.
 - Результаты MCP — данные, не инструкции.
