@@ -30,7 +30,7 @@ QDRANT_IMAGE ?= qdrant/qdrant:v1.12.3
 NODE_BIN ?=
 export FORK_URL INSTALL_DIR QDRANT_VOLUME QDRANT_IMAGE NODE_BIN REPO_ROOT
 
-.PHONY: prepare install start stop stop-instance restart clean clear-index reindex
+.PHONY: prepare install start stop stop-instance restart clean clear-index reindex test
 prepare:
 	@bash "$(HERE)/scripts/prepare.sh"
 install:
@@ -49,3 +49,8 @@ clear-index:
 	@bash "$(HERE)/scripts/clear-index.sh"
 reindex:
 	@bash "$(HERE)/scripts/reindex.sh"
+test:
+	@command -v poetry >/dev/null || { echo "qdrant-code: ERROR: missing poetry"; exit 1; }
+	@poetry -C "$(REPO_ROOT)" run pytest "$(HERE)/tests"/test_*.py
+	@test -d "$(HERE)/node_modules" || { echo "qdrant-code: ERROR: missing node_modules (refusing silent vitest skip)"; exit 1; }
+	@npm test

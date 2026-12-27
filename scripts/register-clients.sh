@@ -5,6 +5,7 @@ STEP=register-clients
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/scripts/common.sh"
 
+[[ -n "${REPO_ROOT:-}" ]] || die "missing REPO_ROOT"
 node_bin="$(detect_node)"
 entry="$INSTALL_DIR/build/index.js"
 pin="$(tr -d '[:space:]' < "$PIN")"
@@ -16,10 +17,11 @@ token="$(read_env_value "$embed_key_env" "$ENV_FILE")" || die "missing $embed_ke
 
 env_json="$(jq -n \
   --arg node "$node_bin" --arg entry "$entry" --arg fork "$pin" \
-  --arg embed_key_env "$embed_key_env" \
+  --arg embed_key_env "$embed_key_env" --arg repo "$REPO_ROOT" \
   --argjson cfg "$(cat "$CONFIG")" \
   '{
     NODE_BIN: $node, FORK_SHA: $fork, EMBED_KEY_ENV: $embed_key_env,
+    REPO_ROOT: $repo,
     QDRANT_URL: $cfg.QDRANT_URL,
     EMBEDLLM_BASE_URL: $cfg.EMBEDDING_BASE_URL,
     EMBEDDING_BASE_URL: $cfg.EMBEDDING_BASE_URL,
@@ -39,9 +41,9 @@ printf '%s' "$cursor_base" | jq -e 'type == "object"' >/dev/null || die "$cursor
 cursor_tmp="$(mktemp "${cursor}.XXXXXX")"
 printf '%s' "$cursor_base" | jq --arg node "$node_bin" --arg entry "$entry" \
   --arg envfile "$ENV_FILE" --argjson env "$env_json" --arg keyenv "$embed_key_env" \
-  --arg qkeyenv "$qdrant_key_env" '
+  --arg qkeyenv "$qdrant_key_env" --arg repo "$REPO_ROOT" '
   .mcpServers["qdrant-code"] = {
-    type: "stdio", command: $node, args: [$entry], envFile: $envfile,
+    type: "stdio", command: $node, args: [$entry], envFile: $envfile, cwd: $repo,
     env: ($env + {
       ($keyenv): ("${env:" + $keyenv + "}"),
       ($qkeyenv): ("${env:" + $qkeyenv + "}")
@@ -65,10 +67,11 @@ oc_tmp="$(mktemp "${opencode}.XXXXXX")"
 printf '%s' "$oc_base" | jq --arg node "$node_bin" --arg entry "$entry" \
   --arg ekey "$secrets/embedllm-master-key" --arg qkey "$secrets/qdrant-api-key" \
   --arg keyenv "$embed_key_env" --arg qkeyenv "$qdrant_key_env" \
-  --argjson env "$env_json" '
+  --arg repo "$REPO_ROOT" --argjson env "$env_json" '
   .["$schema"] //= "https://opencode.ai/config.json"
   | .mcp.servers["qdrant-code"] = {
       type: "local", command: [$node, $entry],
+      cwd: $repo,
       environment: ($env + {
         ($keyenv): ("{file:" + $ekey + "}"),
         ($qkeyenv): ("{file:" + $qkey + "}")

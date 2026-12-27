@@ -10,7 +10,9 @@ import { startWatcher } from "./watcher.js";
 import { createServer } from "./mcp-server.js";
 import { acquireInstance } from "./singleton.js";
 
-const cfg = loadConfig(process.env, process.cwd());
+const repoRoot = (process.env.REPO_ROOT || "").trim();
+if (!repoRoot) throw new Error("missing REPO_ROOT: refusing silent substitution");
+const cfg = loadConfig(process.env, repoRoot);
 const embedKey = (process.env[cfg.embedKeyEnv] || "").trim();
 if (!embedKey) throw new Error(`missing ${cfg.embedKeyEnv}: refusing silent substitution`);
 await acquireInstance({

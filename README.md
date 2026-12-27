@@ -52,7 +52,7 @@ qdrant-code (этот репозиторий)
 | `QDRANT_KEY_ENV` | `QDRANT_API_KEY` — **имя** переменной в `.env`, не токен |
 | `EMBED_AUTH_HEADER` / `EMBED_AUTH_SCHEME` | `Authorization` / `Bearer` — явные переопределения для нестандартного OpenAI-совместимого сервера; протокольный дефолт при отсутствии |
 
-Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером) и `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`). Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`.
+Сам адаптер получает из MCP-окружения ещё `NODE_BIN` (подставляется инсталлером), `EMBEDLLM_BASE_URL` (формируется из `EMBEDDING_BASE_URL`) и обязательный `REPO_ROOT` (абсолютный путь клона). `loadConfig` читает git origin из `REPO_ROOT`, не из `process.cwd()`: Cursor при stdio-spawn не выставляет cwd репозитория. Пустой `REPO_ROOT` — именованная ошибка, подмены через cwd нет. Пустой или placeholder-параметр — именованная ошибка, подмены модели, размерности, коллекции или ревизии нет. `loadConfig` требует `RAG_MAX_QUEUE_MS > RAG_DEBOUNCE_MS`. `install` пишет `REPO_ROOT` в MCP-конфиги Cursor и OpenCode; OpenCode дополнительно получает `cwd`.
 
 `config.example.json` и `qdrant-code.sha.example` в подмодуле — шаблоны для нового consuming-проекта; адаптер их не читает. Явные интерфейсы: `CONFIG=`, `PIN=`, `ENV_FILE=`. Без них пути выводятся структурно от подмодуля: `../../configs/rag/qdrant-code.json`, `../../configs/rag/qdrant-code.sha`, `../../.env`; отсутствие файла — fail closed, подмены нет.
 
@@ -78,6 +78,7 @@ make stop
 make stop-instance   # останавливает прежний MCP-инстанс по pid-локу перед переустановкой
 make restart
 make reindex    # повторная индексация: verify + index_codebase; коллекцию не удаляет
+make test       # pytest tests/test_*.py этой библиотеки, затем vitest; без node_modules — ошибка
 CONFIRM_CLEAN_QDRANT_CODE=CLEAN-QDRANT-CODE make clean   # реально удаляет и проверяет результат
 CONFIRM_CLEAR_INDEX=CLEAR-QDRANT-CODE-INDEX make clear-index   # удаляет коллекцию origin, git_ sibling и снимок
 
@@ -136,6 +137,7 @@ make rag-code-verify
 ```bash
 cd skills/qdrant-code
 npm ci                       # prepare собирает build/
+make test                    # pytest библиотеки + vitest (npm test)
 npm test                     # контракт, config, bridge, queue, watcher, MCP
 npm run build
 git add … && git commit -m "…"

@@ -47,6 +47,7 @@ const child = new StdioClientTransport({
     RAG_MAX_QUEUE_MS: String(cfg.RAG_MAX_QUEUE_MS),
     EMBEDDING_PROVIDER: "openai",
     OPENAI_BASE_URL: cfg.EMBEDDING_BASE_URL,
+    REPO_ROOT: repoRoot,
     [cfg.EMBED_KEY_ENV]: token,
     [cfg.QDRANT_KEY_ENV]: qkey,
   },
