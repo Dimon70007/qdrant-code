@@ -61,12 +61,23 @@ const formatDuration = (ms) => {
   const seconds = totalSec % 60;
   return minutes > 0 ? `${minutes}m${String(seconds).padStart(2, "0")}s` : `${seconds}s`;
 };
+const fractionPercent = (message) => {
+  const match = String(message ?? "").match(/(\d+)\/(\d+)/);
+  if (!match) return null;
+  const done = Number(match[1]);
+  const denom = Number(match[2]);
+  if (!Number.isFinite(done) || !Number.isFinite(denom) || denom <= 0) return null;
+  return (done / denom) * 100;
+};
 const renderProgress = (progress) => {
+  const fromMessage = fractionPercent(progress.message);
   const raw = Number(progress.progress);
   const total = Number(progress.total);
-  const pct = Number.isFinite(raw) && Number.isFinite(total) && total > 0
-    ? (raw / total) * 100
-    : raw;
+  const pct = fromMessage !== null
+    ? fromMessage
+    : Number.isFinite(raw) && Number.isFinite(total) && total > 0
+      ? (raw / total) * 100
+      : raw;
   const clamped = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0;
   const elapsedMs = Date.now() - startedAt;
   const remaining = clamped > 0
