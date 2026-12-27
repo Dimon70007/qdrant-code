@@ -26,4 +26,20 @@ describe("UpstreamBridge", () => {
     );
     expect(result.content[0].text).toBe("ok");
   });
+
+  it("passes onprogress to the upstream client so a progress token is requested", async () => {
+    const callTool = vi.fn().mockResolvedValue({ content: [{ text: "ok" }] });
+    const bridge = new UpstreamBridge(cfg, { callTool } as any);
+    const onprogress = vi.fn();
+    await bridge.callTool("index_codebase", { path: cfg.repoRoot }, onprogress);
+    expect(callTool).toHaveBeenCalledWith(
+      { name: "index_codebase", arguments: { path: cfg.repoRoot } },
+      undefined,
+      expect.objectContaining({
+        timeout: 30 * 60 * 1000,
+        resetTimeoutOnProgress: true,
+        onprogress,
+      }),
+    );
+  });
 });

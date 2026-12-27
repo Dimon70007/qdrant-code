@@ -8,18 +8,34 @@ export function upstreamEntry(_repoRoot: string): string {
   return join(dirname(manifest), "build", "index.js");
 }
 
+export type ToolProgress = {
+  progress: number;
+  total?: number;
+  message?: string;
+};
+
 export class UpstreamBridge {
   constructor(
     private readonly cfg: Config,
     private readonly client?: { callTool: (...args: any[]) => Promise<any> },
   ) {}
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<any> {
+  async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    onprogress?: (progress: ToolProgress) => void,
+  ): Promise<any> {
     if (!this.client) throw new Error("UpstreamBridge not started");
+    const options: {
+      timeout: number;
+      resetTimeoutOnProgress: boolean;
+      onprogress?: (progress: ToolProgress) => void;
+    } = { timeout: 30 * 60 * 1000, resetTimeoutOnProgress: true };
+    if (onprogress) options.onprogress = onprogress;
     return this.client.callTool(
       { name, arguments: args },
       undefined,
-      { timeout: 30 * 60 * 1000, resetTimeoutOnProgress: true },
+      options,
     );
   }
 

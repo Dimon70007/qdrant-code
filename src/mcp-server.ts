@@ -1,7 +1,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { Config } from "./config.js";
-import type { UpstreamBridge } from "./upstream-bridge.js";
+import type { ToolProgress, UpstreamBridge } from "./upstream-bridge.js";
 import type { AsyncQueue } from "./queue.js";
 
 export const FORWARDED_TOOLS = [
@@ -40,10 +40,24 @@ export function createServer(cfg: Config, bridge: UpstreamBridge, queue: AsyncQu
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: FORWARDED_TOOLS.map((name) => ({ name, inputSchema: { type: "object" } })),
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (request: any) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request: any, extra: any) => {
     const { name, arguments: args } = request.params;
     if (!(FORWARDED_TOOLS as readonly string[]).includes(name)) throw new Error(`unknown tool: ${name}`);
-    const result = await bridge.callTool(name, { ...args, path: cfg.repoRoot });
+    const progressToken = extra?._meta?.progressToken;
+    const onprogress = progressToken === undefined
+      ? undefined
+      : (progress: ToolProgress) => {
+          void extra.sendNotification({
+            method: "notifications/progress",
+            params: {
+              progressToken,
+              progress: progress.progress,
+              total: progress.total,
+              message: progress.message,
+            },
+          });
+        };
+    const result = await bridge.callTool(name, { ...args, path: cfg.repoRoot }, onprogress);
     if (name === "get_index_status") {
       const text = (result.content || []).map((c: any) => c.text || "").join("\n");
       const payload = indexStatusPayload(text, statusSync(queue, cfg.collection));
