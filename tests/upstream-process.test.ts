@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../src/config.js";
+import { upstreamEntry } from "../src/upstream-bridge.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const build = (name: string) => pathToFileURL(join(root, "build", name)).href;
@@ -25,6 +26,7 @@ let scratch: string;
 let hybridCollection = true;
 let sparseTerms: number | null = null;
 let writes: string[] = [];
+let upserts: any[] = [];
 
 async function readBody(req: IncomingMessage): Promise<any> {
   let raw = "";
@@ -54,6 +56,7 @@ function qdrantStub(req: IncomingMessage, body: any): unknown {
   }
   if (req.method !== "GET") {
     writes.push(`${req.method} ${url}`);
+    if (Array.isArray(body.points)) upserts.push(...body.points);
     return ok(true);
   }
   if (url === "/collections") return ok({ collections: [{ name: COLLECTION }] });
@@ -89,7 +92,7 @@ function config(): Config {
     embedUrl: `${urlOf(embed)}/v1`, embedModel: "stub", embedDimensions: DIM,
     embedKeyEnv: "EMBED_KEY", authHeader: "Authorization", authScheme: "Bearer",
     forkSha: "0000000", debounceMs: 5000, maxQueueMs: 20000, cloneId: "abcd1234",
-    enableHybrid: true,
+    enableHybrid: true, searchLimit: 10,
   } as Config;
 }
 
@@ -129,6 +132,7 @@ beforeEach(() => {
   hybridCollection = true;
   sparseTerms = null;
   writes = [];
+  upserts = [];
 });
 
 describe("real upstream process", () => {
@@ -154,21 +158,46 @@ describe("real upstream process", () => {
     });
     expect(writes).toEqual([]);
   }, 30_000);
+
+  it("indexes the file path as keywords and leaves the stored text unchanged", async () => {
+    const repo = join(scratch, "repo");
+    const content = `# Notes\n\n${"Plain filler sentence without the file name. ".repeat(5)}`;
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, "docs", "zebra-789.md"), content);
+    await withUpstream((args) => args, (client) =>
+      client.callTool({ name: "index_codebase", arguments: { path: repo } }));
+
+    const sparse = join(dirname(upstreamEntry(root)), "embeddings", "sparse.js");
+    const { BM25SparseVectorGenerator } = await import(pathToFileURL(sparse).href);
+    const termIndex = (term: string) => new BM25SparseVectorGenerator().hashToken(term);
+    const chunks = upserts.filter((point) => point.payload.relativePath === "docs/zebra-789.md");
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0].vector.text.indices)
+      .toEqual(expect.arrayContaining(["docs", "zebra", "789", "filler"].map(termIndex)));
+    expect(chunks[0].payload.content).not.toContain("zebra");
+  }, 30_000);
 });
 
-describe("tokenizer preload", () => {
-  it("stops the process when upstream has no tokenizer to replace", () => {
+describe("upstream preload", () => {
+  const tokenizer = "export class BM25SparseVectorGenerator { tokenize() {} }\n";
+
+  it.each([
+    ["the tokenizer", "export class Renamed {}\n", "BM25SparseVectorGenerator.tokenize not found"],
+    ["the point writer", tokenizer, "QdrantManager.addPointsWithSparse not found"],
+  ])("stops the process when upstream lacks %s", (_part, sparseSource, message) => {
     const fake = join(scratch, "fake-upstream");
     mkdirSync(join(fake, "embeddings"), { recursive: true });
+    mkdirSync(join(fake, "qdrant"), { recursive: true });
     writeFileSync(join(fake, "package.json"), '{"type":"module"}');
-    writeFileSync(join(fake, "embeddings", "sparse.js"), "export class Renamed {}\n");
+    writeFileSync(join(fake, "embeddings", "sparse.js"), sparseSource);
+    writeFileSync(join(fake, "qdrant", "client.js"), "export class QdrantManager {}\n");
     writeFileSync(join(fake, "index.js"), 'console.log("started");\n');
     const run = spawnSync(
       process.execPath,
-      ["--import", build("tokenizer-preload.js"), join(fake, "index.js")],
+      ["--import", build("upstream-preload.js"), join(fake, "index.js")],
       { encoding: "utf8" },
     );
-    expect(run.stderr).toContain("BM25SparseVectorGenerator.tokenize not found");
+    expect(run.stderr).toContain(message);
     expect(run.stdout).not.toContain("started");
     expect(run.status).not.toBe(0);
   });

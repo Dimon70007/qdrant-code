@@ -21,6 +21,7 @@ export type Config = {
   maxQueueMs: number;
   cloneId: string;
   enableHybrid: boolean;
+  searchLimit: number;
 };
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -72,5 +73,6 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
     maxQueueMs,
     cloneId,
     enableHybrid: hybridEnabled(env),
+    searchLimit: env.CODE_SEARCH_LIMIT === undefined ? 10 : integer(env, "CODE_SEARCH_LIMIT"),
   };
 }

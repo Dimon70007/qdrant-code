@@ -55,6 +55,15 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, CODE_ENABLE_HYBRID: value }, root)).toThrow("CODE_ENABLE_HYBRID");
   });
 
+  it("returns 10 search results unless another count is set", () => {
+    expect(loadConfig(base, root).searchLimit).toBe(10);
+    expect(loadConfig({ ...base, CODE_SEARCH_LIMIT: "25" }, root).searchLimit).toBe(25);
+  });
+
+  it.each(["", "0", "many"])("rejects CODE_SEARCH_LIMIT=%j", (value) => {
+    expect(() => loadConfig({ ...base, CODE_SEARCH_LIMIT: value }, root)).toThrow("CODE_SEARCH_LIMIT");
+  });
+
   it("reads auth overrides with protocol defaults", () => {
     const cfg = loadConfig(base, root);
     expect(cfg.embedKeyEnv).toBe("EMBEDLLM_MASTER_KEY");

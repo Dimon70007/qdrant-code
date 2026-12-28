@@ -9,7 +9,7 @@ const cfg = {
   embedDimensions: 1024, embedKeyEnv: "EMBEDLLM_MASTER_KEY",
   authHeader: "Authorization", authScheme: "Bearer",
   forkSha: "bcd08b7", debounceMs: 5000, maxQueueMs: 20000,
-  cloneId: "abcd1234", enableHybrid: true,
+  cloneId: "abcd1234", enableHybrid: true, searchLimit: 10,
 } as Config;
 
 const text = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
@@ -58,17 +58,21 @@ describe("UpstreamBridge", () => {
 });
 
 describe("upstreamLaunch", () => {
-  it("preloads the tokenizer before the upstream entry", () => {
+  it("loads the preload before the upstream entry", () => {
     const { command, args } = upstreamLaunch(cfg, {}, "EXAMPLE");
     expect(command).toBe(cfg.nodeBin);
     expect(args).toEqual([
-      "--import", expect.stringMatching(/^file:.*\/tokenizer-preload\.js$/), upstreamEntry(cfg.repoRoot),
+      "--import", expect.stringMatching(/^file:.*\/upstream-preload\.js$/), upstreamEntry(cfg.repoRoot),
     ]);
   });
 
   it.each([true, false])("passes hybrid=%s to upstream explicitly", (enableHybrid) => {
     const { env } = upstreamLaunch({ ...cfg, enableHybrid }, {}, "EXAMPLE");
     expect(env.CODE_ENABLE_HYBRID).toBe(String(enableHybrid));
+  });
+
+  it("passes the search result count to upstream", () => {
+    expect(upstreamLaunch(cfg, {}, "EXAMPLE").env.CODE_SEARCH_LIMIT).toBe("10");
   });
 });
 

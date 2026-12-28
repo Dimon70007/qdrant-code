@@ -11,7 +11,7 @@ export function upstreamEntry(_repoRoot: string): string {
 export function upstreamLaunch(cfg: Config, env: NodeJS.ProcessEnv, embedKey: string) {
   return {
     command: cfg.nodeBin,
-    args: ["--import", new URL("./tokenizer-preload.js", import.meta.url).href, upstreamEntry(cfg.repoRoot)],
+    args: ["--import", new URL("./upstream-preload.js", import.meta.url).href, upstreamEntry(cfg.repoRoot)],
     env: {
       ...env as Record<string, string>,
       QDRANT_URL: cfg.qdrantUrl,
@@ -23,6 +23,7 @@ export function upstreamLaunch(cfg: Config, env: NodeJS.ProcessEnv, embedKey: st
       EMBED_AUTH_SCHEME: cfg.authScheme,
       OPENAI_API_KEY: embedKey,
       CODE_ENABLE_HYBRID: String(cfg.enableHybrid),
+      CODE_SEARCH_LIMIT: String(cfg.searchLimit),
     },
   };
 }
