@@ -3,7 +3,7 @@ import { tokenize } from "../src/tokenizer.js";
 
 describe("tokenize", () => {
   it("yields one term per Russian word", () => {
-    expect(tokenize("выбор движка для новой модели")).toHaveLength(5);
+    expect(tokenize("быстрая лиса прыгает через забор")).toHaveLength(5);
   });
 
   it("joins Russian word forms", () => {
@@ -11,8 +11,8 @@ describe("tokenize", () => {
   });
 
   it("keeps identifiers and numbers intact", () => {
-    expect(tokenize("qwen4-35b TASK-152 snake_case running"))
-      .toEqual(["qwen4", "35b", "task", "152", "snake_case", "running"]);
+    expect(tokenize("widget7-12x ABC-789 snake_case running"))
+      .toEqual(["widget7", "12x", "abc", "789", "snake_case", "running"]);
   });
 
   it("does not stem tokens that are not purely Russian letters", () => {

@@ -17,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const build = (name: string) => pathToFileURL(join(root, "build", name)).href;
 const COLLECTION = "code_abcd1234";
 const DIM = 4;
-const QUERY = "выбор движка для новой модели";
+const QUERY = "быстрая лиса прыгает через забор";
 
 let qdrant: Server;
 let embed: Server;
