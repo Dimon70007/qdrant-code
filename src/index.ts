@@ -4,7 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "./config.js";
-import { UpstreamBridge, upstreamEntry } from "./upstream-bridge.js";
+import { UpstreamBridge, upstreamEntry, upstreamLaunch } from "./upstream-bridge.js";
 import { AsyncQueue } from "./queue.js";
 import { startWatcher } from "./watcher.js";
 import { createServer } from "./mcp-server.js";
@@ -21,21 +21,7 @@ await acquireInstance({
   forkSha: cfg.forkSha,
   entry: upstreamEntry(cfg.repoRoot),
 });
-const child = new StdioClientTransport({
-  command: cfg.nodeBin,
-  args: [upstreamEntry(cfg.repoRoot)],
-  env: {
-    ...process.env,
-    QDRANT_URL: cfg.qdrantUrl,
-    EMBEDDING_PROVIDER: "openai",
-    EMBEDDING_BASE_URL: cfg.embedUrl,
-    OPENAI_BASE_URL: cfg.embedUrl,
-    EMBED_KEY_ENV: cfg.embedKeyEnv,
-    EMBED_AUTH_HEADER: cfg.authHeader,
-    EMBED_AUTH_SCHEME: cfg.authScheme,
-    OPENAI_API_KEY: embedKey,
-  },
-});
+const child = new StdioClientTransport(upstreamLaunch(cfg, process.env, embedKey));
 const client = new Client({ name: "qdrant-code-upstream", version: "1.0.0" });
 await client.connect(child);
 const bridge = new UpstreamBridge(cfg, client as any);

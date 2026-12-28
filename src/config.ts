@@ -20,6 +20,7 @@ export type Config = {
   debounceMs: number;
   maxQueueMs: number;
   cloneId: string;
+  enableHybrid: boolean;
 };
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -34,6 +35,13 @@ function integer(env: NodeJS.ProcessEnv, key: string): number {
   const value = Number(required(env, key));
   if (!Number.isInteger(value) || value <= 0) throw new Error(`${key} must be a positive integer`);
   return value;
+}
+
+function hybridEnabled(env: NodeJS.ProcessEnv): boolean {
+  const value = env.CODE_ENABLE_HYBRID;
+  if (value === undefined || value === "true") return true;
+  if (value === "false") return false;
+  throw new Error(`CODE_ENABLE_HYBRID must be true or false, got ${JSON.stringify(value)}`);
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Config {
@@ -63,5 +71,6 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
     debounceMs,
     maxQueueMs,
     cloneId,
+    enableHybrid: hybridEnabled(env),
   };
 }

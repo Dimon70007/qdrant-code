@@ -15,7 +15,8 @@
     "@mhalder/qdrant-mcp-server": "3.3.5",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@qdrant/js-client-rest": "1.16.2",
-    "chokidar": "4.0.3"
+    "chokidar": "4.0.3",
+    "snowball-stemmers": "0.6.0"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

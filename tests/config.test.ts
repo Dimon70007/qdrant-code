@@ -45,6 +45,16 @@ describe("loadConfig", () => {
     expect(() => loadConfig(rest, root)).toThrow("EMBED_KEY_ENV");
   });
 
+  it("enables hybrid search unless it is switched off explicitly", () => {
+    expect(loadConfig(base, root).enableHybrid).toBe(true);
+    expect(loadConfig({ ...base, CODE_ENABLE_HYBRID: "true" }, root).enableHybrid).toBe(true);
+    expect(loadConfig({ ...base, CODE_ENABLE_HYBRID: "false" }, root).enableHybrid).toBe(false);
+  });
+
+  it.each(["", "1", "TRUE", "no"])("rejects CODE_ENABLE_HYBRID=%j", (value) => {
+    expect(() => loadConfig({ ...base, CODE_ENABLE_HYBRID: value }, root)).toThrow("CODE_ENABLE_HYBRID");
+  });
+
   it("reads auth overrides with protocol defaults", () => {
     const cfg = loadConfig(base, root);
     expect(cfg.embedKeyEnv).toBe("EMBEDLLM_MASTER_KEY");
