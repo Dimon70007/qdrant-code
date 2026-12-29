@@ -9,7 +9,7 @@ const cfg = {
   embedDimensions: 1024, embedKeyEnv: "EMBEDLLM_MASTER_KEY",
   authHeader: "Authorization", authScheme: "Bearer",
   forkSha: "bcd08b7", debounceMs: 5000, maxQueueMs: 20000,
-  cloneId: "abcd1234", enableHybrid: true, searchLimit: 10,
+  cloneId: "abcd1234", enableHybrid: true, searchLimit: 5,
 } as Config;
 
 const text = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
@@ -72,7 +72,7 @@ describe("upstreamLaunch", () => {
   });
 
   it("passes the search result count to upstream", () => {
-    expect(upstreamLaunch(cfg, {}, "EXAMPLE").env.CODE_SEARCH_LIMIT).toBe("10");
+    expect(upstreamLaunch(cfg, {}, "EXAMPLE").env.CODE_SEARCH_LIMIT).toBe("5");
   });
 });
 

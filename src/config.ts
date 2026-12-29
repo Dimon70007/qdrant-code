@@ -73,6 +73,6 @@ export function loadConfig(env: NodeJS.ProcessEnv, repoRootInput: string): Confi
     maxQueueMs,
     cloneId,
     enableHybrid: hybridEnabled(env),
-    searchLimit: env.CODE_SEARCH_LIMIT === undefined ? 10 : integer(env, "CODE_SEARCH_LIMIT"),
+    searchLimit: env.CODE_SEARCH_LIMIT === undefined ? 5 : integer(env, "CODE_SEARCH_LIMIT"),
   };
 }

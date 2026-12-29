@@ -55,8 +55,8 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, CODE_ENABLE_HYBRID: value }, root)).toThrow("CODE_ENABLE_HYBRID");
   });
 
-  it("returns 10 search results unless another count is set", () => {
-    expect(loadConfig(base, root).searchLimit).toBe(10);
+  it("returns 5 search results unless another count is set", () => {
+    expect(loadConfig(base, root).searchLimit).toBe(5);
     expect(loadConfig({ ...base, CODE_SEARCH_LIMIT: "25" }, root).searchLimit).toBe(25);
   });
 
